@@ -92,6 +92,18 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Friends and cheers: the "שכוייח" moment – confetti falls once, the word pops; both off with reduced motion. */
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -12vh, 0) rotate(0deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate3d(var(--drift, 0px), 105vh, 0) rotate(var(--spin, 540deg)); opacity: 0; }
+}
+@keyframes cheer-pop {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
 /* Numbers: same width digits, isolated from the surrounding right-to-left text. */
 .num {
   font-variant-numeric: tabular-nums;

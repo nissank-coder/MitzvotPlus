@@ -302,6 +302,24 @@ export function AppStoreProvider({ children }: PropsWithChildren): React.ReactEl
     );
   }, [hydrated, derived, saveStatus, isLogSaved]);
 
+  // A new level (owner's request, 28.11.2026: a visible rank): celebrated once when the points of an
+  // entry just recorded cross the threshold – never on loading or when switching accounts.
+  const levelSeen = useRef<{ space: string; level: number } | null>(null);
+  useEffect(() => {
+    if (!hydrated) return;
+    const now = derived.level.level;
+    const prev = levelSeen.current;
+    levelSeen.current = { space, level: now };
+    if (!prev || prev.space !== space || now <= prev.level) return;
+    const at = Date.now();
+    setCelebration({
+      id: at,
+      kind: 'award',
+      title: `עלית לדרגה ${now} – ${derived.level.name}!`,
+      detail: derived.level.isMax ? 'הדרגה הגבוהה ביותר' : `עוד ${derived.level.toNext.toLocaleString('he-IL')} נקודות לדרגה הבאה`,
+    });
+  }, [hydrated, space, derived.level]);
+
   const dayAndZmanim = useMemo(
     () => ({ day: getDayInfo(todayKey, city.il), zmanim: getZmanim(todayKey, city) }),
     [todayKey, city],

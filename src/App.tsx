@@ -29,6 +29,7 @@ const CommunityScreen = COMMUNITY_ENABLED
 // "לומדים יחד": the real social challenge, only in builds with a backend and VITE_SOCIAL=true.
 const TogetherScreen = SOCIAL_ENABLED ? lazy(() => import('./screens/TogetherScreen')) : null;
 const TogetherAutoSync = SOCIAL_ENABLED ? lazy(() => import('./components/TogetherAutoSync')) : null;
+const CheersCelebration = SOCIAL_ENABLED ? lazy(() => import('./components/CheersCelebration')) : null;
 // Prayer and Tehillim texts are large; they load only when opened.
 const SiddurScreen = lazy(() => import('./screens/SiddurScreen').then((m) => ({ default: m.SiddurScreen })));
 const TehillimScreen = lazy(() => import('./screens/TehillimScreen').then((m) => ({ default: m.TehillimScreen })));
@@ -239,6 +240,11 @@ function MitzvotApp() {
       {TogetherAutoSync ? (
         <Suspense fallback={null}>
           <TogetherAutoSync />
+        </Suspense>
+      ) : null}
+      {CheersCelebration ? (
+        <Suspense fallback={null}>
+          <CheersCelebration />
         </Suspense>
       ) : null}
     </div>

@@ -35,10 +35,18 @@ export function accountApi(sb: SupabaseClient) {
     return data as T;
   };
   const api = {
+    /**
+     * The signed-in user. Without a network an expired access token cannot be renewed, and the client
+     * then reports no session although it is still stored on the device (the test of 28.11: the app
+     * looked signed out after an hour offline). The stored session's user is used then – it is renewed
+     * as soon as the network is back; a session the server revoked ends at that point.
+     */
     async currentUser(): Promise<AccountUser | null> {
-      const { data } = await sb.auth.getSession();
+      const { data, error } = await sb.auth.getSession();
       const u = data.session?.user;
-      return u ? { id: u.id, email: u.email ?? null } : null;
+      if (u) return { id: u.id, email: u.email ?? null };
+      if (error && isNetworkFailure(error)) return storedUser(sb);
+      return null;
     },
     async requestCode(email: string): Promise<void> {
       const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
@@ -95,10 +103,28 @@ export function accountApi(sb: SupabaseClient) {
       await sb.auth.signOut({ scope: 'local' }).catch(() => undefined);
       return { serverRevoked: false };
     },
+    /** The user's choices on the server; offline, the last ones read on this device (never a guess). */
     async consent(): Promise<Consent> {
-      const { data, error } = await sb.from('profiles').select('consent_cloud_backup, consent_social').single();
-      if (error) throw new SyncError(errorCode(error), error.message);
-      return { cloudBackup: Boolean(data.consent_cloud_backup), social: Boolean(data.consent_social) };
+      // Known to be offline: the device's copy at once (a GET would be retried for seconds first).
+      if (deviceOffline()) {
+        const me = await api.currentUser();
+        const cached = me ? readConsentCache(me.id) : null;
+        if (cached) return cached;
+        throw new SyncError('offline', 'offline');
+      }
+      const { data, error } = await sb.from('profiles').select('user_id, consent_cloud_backup, consent_social').single();
+      if (error) {
+        const code = errorCode(error);
+        if (code === 'offline') {
+          const me = await api.currentUser();
+          const cached = me ? readConsentCache(me.id) : null;
+          if (cached) return cached;
+        }
+        throw new SyncError(code, error.message);
+      }
+      const c = { cloudBackup: Boolean(data.consent_cloud_backup), social: Boolean(data.consent_social) };
+      writeConsentCache(String(data.user_id), c);
+      return c;
     },
     setConsent: (c: Consent, deleteCloudData = false) =>
       rpc('set_consent', { p_cloud_backup: c.cloudBackup, p_social: c.social, p_delete_cloud_data: deleteCloudData }),
@@ -149,3 +175,49 @@ const backupStateOf = (r: RawBackupState): BackupState => ({
   floor: r.floor ? Date.parse(r.floor) : null,
   decisionPending: Boolean(r.decisionPending),
 });
+
+/* ------------------------------ offline helpers ------------------------------ */
+/** The device says it has no network (airplane mode): reads go to the device's copies at once. */
+export const deviceOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
+const isNetworkFailure = (e: unknown) => {
+  const x = e as { name?: string; status?: number; message?: string };
+  return x?.name === 'AuthRetryableFetchError' || /fetch|network|offline|timeout/i.test(x?.message ?? '');
+};
+/** The user of the session stored on the device (the client's own storage), without the network. */
+async function storedUser(sb: SupabaseClient): Promise<AccountUser | null> {
+  try {
+    const auth = sb.auth as unknown as { storage?: { getItem(k: string): unknown }; storageKey?: string };
+    if (!auth.storage || !auth.storageKey) return null;
+    const raw = await auth.storage.getItem(auth.storageKey);
+    const session = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    const u = (session as { user?: { id?: string; email?: string | null } } | null)?.user;
+    return u?.id ? { id: u.id, email: u.email ?? null } : null;
+  } catch {
+    return null;
+  }
+}
+const CONSENT_KEY = (userId: string) => `mitzvot_consent_v1:${userId}`;
+function readConsentCache(userId: string): Consent | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(CONSENT_KEY(userId));
+    const c = raw ? (JSON.parse(raw) as Partial<Consent>) : null;
+    return c && typeof c.cloudBackup === 'boolean' && typeof c.social === 'boolean' ? { cloudBackup: c.cloudBackup, social: c.social } : null;
+  } catch {
+    return null;
+  }
+}
+/** Removes this account's offline copies from the device (sign-out with deletion, account deleted). */
+export function clearConsentCache(userId: string) {
+  try {
+    globalThis.localStorage?.removeItem(CONSENT_KEY(userId));
+  } catch {
+    /* nothing kept */
+  }
+}
+function writeConsentCache(userId: string, c: Consent) {
+  try {
+    globalThis.localStorage?.setItem(CONSENT_KEY(userId), JSON.stringify(c));
+  } catch {
+    /* storage unavailable: no offline copy */
+  }
+}

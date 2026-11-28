@@ -137,6 +137,15 @@ export function AppIcon({ name, size = 24, color = '#17324D', strokeWidth = 1.8 
         return <path d="M13 3c1 4-2 5-1 8 1.2-1 2.5-2.1 3-4 3 2.5 4 5.4 3 8.2C17.1 18.7 14.8 21 12 21c-3.7 0-6.5-2.8-6.5-6.5 0-3 1.7-5.4 4.7-8.1-.2 2.5.8 3.8 1.8 4.6-.5-3 1.2-4.8 1-8z" {...common} />;
       case 'bookmark':
         return <path d="M6 3.5h12v17l-6-4-6 4v-17z" {...common} />;
+      case 'cloud':
+        return <path d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.2 4.4 4.4 0 0 0 7 18z" {...common} />;
+      case 'copy':
+        return (
+          <>
+            <rect x="8" y="8" width="12" height="12" rx="2.5" {...common} />
+            <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" {...common} />
+          </>
+        );
       case 'share':
         return (
           <>

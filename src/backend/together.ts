@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ActivityLog } from '../types';
-import { errorCode } from './account';
+import { deviceOffline, errorCode } from './account';
 import { SyncError } from '../sync/engine';
 
 /**
@@ -14,9 +14,10 @@ export type Definition = typeof DEFINITION;
 export const LEARNING_ACTIONS = ['torahStudy', 'dailyTorah', 'learningTrack', 'mitzvahStudy'] as const;
 
 export type Invite = { code: string; challengeId: string; expiresAt: string };
-export type Preview =
-  | { state: 'ok'; inviter: string; definition: Definition; target: number; days: number; expiresAt: string }
-  | { state: 'invalid' };
+export type ChallengePreview = { state: 'ok'; kind: 'challenge'; inviter: string; definition: Definition; target: number; days: number; expiresAt: string };
+export type FriendPreview = { state: 'ok'; kind: 'friend'; inviter: string; expiresAt: string; alreadyFriends: boolean };
+/** Any code typed or pasted: a challenge or a friend invitation (one code space). */
+export type Preview = ChallengePreview | FriendPreview | { state: 'invalid' } | { state: 'blocked_by_me' };
 export type JoinResult = { state: 'joined'; challengeId: string } | { state: 'invalid' } | { state: 'terms_required' };
 export type ChallengeState = 'pending' | 'active' | 'finished' | 'cancelled';
 export type MyChallenge = {
@@ -29,8 +30,10 @@ export type MyChallenge = {
   days: number;
   createdByMe: boolean;
   invite: { code: string; expiresAt: string } | null;
+  /** A finished challenge: whether I reached the goal (null while it runs). */
+  met?: boolean | null;
 };
-export type Mine = { challenges: MyChallenge[]; invitations: Array<{ code: string; inviter: string; expiresAt: string }> };
+export type Mine = { challenges: MyChallenge[]; invitations: Array<{ code: string; inviter: string; expiresAt: string; friend?: boolean }> };
 export type Member = {
   userId: string;
   isMe: boolean;
@@ -59,6 +62,44 @@ export type CheerResult = 'ok' | 'duplicate' | 'already_today' | 'unavailable';
 /** A code as typed or pasted: letters and digits only, upper case (the server does the same). */
 export const normalizeCode = (raw: string) => raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 export const isCodeShape = (code: string) => /^[A-HJ-NP-Z2-9]{8}$/.test(code);
+/**
+ * The code inside whatever was pasted – the whole invitation message included ("…3 ימי לימוד בתוך 7
+ * ימים. הקוד: 32KTR6GA"): the last 8-character word in the code alphabet wins. Without one, what
+ * was typed is normalized as before (the test of 28.11: pasting the message gave "3732KTR6").
+ */
+export function extractCode(raw: string): string {
+  const words = raw.toUpperCase().match(/[A-Z0-9]+/g) ?? [];
+  const codes = words.filter((w) => isCodeShape(w));
+  if (codes.length) return codes[codes.length - 1]!;
+  const joined = raw.toUpperCase().replace(/[\s-]/g, '');
+  const inside = joined.match(/[A-HJ-NP-Z2-9]{8}(?![A-Z0-9])/g);
+  return inside?.length ? inside[inside.length - 1]! : normalizeCode(raw);
+}
+
+/* ------------------------------ friends ------------------------------ */
+export type FriendLearning = { eventId: string; date: string; action: string; track: string | null; kudos: number; kudosFromMe?: boolean };
+export type Friend = { userId: string; name: string; since: string; sharesLearning: boolean; learning: FriendLearning[] };
+export type Friends = { me: { shareLearning: boolean; social: boolean }; friends: Friend[]; myLearning: FriendLearning[] };
+export type CheerItem = { kind: 'challenge' | 'learning'; id: string; from: string; at: string; seen: boolean; day: string; action?: string; track?: string | null };
+export type Blocked = { userId: string; name: string; since: string };
+export type KudosResult = 'ok' | 'duplicate' | 'already' | 'unavailable';
+export type FriendAccept = { state: 'friends'; friend: string } | { state: 'invalid' } | { state: 'terms_required' };
+
+const TRACK_TITLES: Record<string, string> = {
+  dailyHalacha: 'הלכה יומית',
+  chofetzchaim: 'חפץ חיים יומי',
+  psalms: 'תהילים יומי',
+  rambam1: 'רמב״ם יומי',
+  mishnayomi: 'משנה יומית',
+  dafyomi: 'דף יומי',
+  nachyomi: 'נ״ך יומי',
+};
+const ACTION_TITLES: Record<string, string> = { torahStudy: 'לימוד תורה', dailyTorah: 'דבר תורה יומי', learningTrack: 'לימוד יומי', mitzvahStudy: 'לימוד מצווה' };
+/** What a friend sees: the name of the learning only – from fixed lists, never a note or a time. */
+export const learningTitle = (action?: string, track?: string | null) => (track && TRACK_TITLES[track]) || (action && ACTION_TITLES[action]) || 'לימוד';
+
+/** The cheer in the user's own tradition: "שכוייח" in nusach Ashkenaz, "יישר כוח" otherwise. */
+export const cheerWord = (nusach: string | undefined) => (nusach === 'ashkenaz' ? 'שכוייח' : 'יישר כוח');
 
 /**
  * This device's own learning days in the challenge window, from the local entries – shown next to the
@@ -80,7 +121,9 @@ export function togetherApi(sb: SupabaseClient) {
   };
   return {
     createInvite: (tz: string) => rpc<Invite>('create_challenge_invite', { p_definition: DEFINITION, p_tz: tz }),
-    preview: (code: string) => rpc<Preview>('preview_challenge_invite', { p_code: normalizeCode(code) }),
+    /** A challenge invitation that waits for a friend inside the app – nothing to type or send. */
+    inviteFriend: (friendId: string, tz: string) => rpc<Invite>('create_challenge_invite', { p_definition: DEFINITION, p_tz: tz, p_invitee: friendId }),
+    preview: (code: string) => rpc<Preview>('preview_invite', { p_code: normalizeCode(code) }),
     join: (code: string, acceptTerms: boolean) => rpc<JoinResult>('join_challenge_invite', { p_code: normalizeCode(code), p_accept_terms: acceptTerms }),
     mine: () => rpc<Mine>('my_together'),
     progress: (challengeId: string) => rpc<Progress>('together_progress', { p_challenge: challengeId }),
@@ -89,9 +132,22 @@ export function togetherApi(sb: SupabaseClient) {
     leave: (challengeId: string) => rpc<void>('leave_together', { p_challenge: challengeId }),
     rematch: (challengeId: string) => rpc<Invite>('rematch_together', { p_challenge: challengeId }),
     block: (userId: string) => rpc<void>('block_user', { p_user: userId }),
+    unblock: (userId: string) => rpc<void>('unblock_user', { p_user: userId }),
+    blocks: () => rpc<Blocked[]>('my_blocks'),
+    createFriendInvite: () => rpc<{ code: string; expiresAt: string }>('create_friend_invite'),
+    acceptFriend: (code: string, shareLearning: boolean) =>
+      rpc<FriendAccept>('accept_friend_invite', { p_code: normalizeCode(code), p_accept: true, p_share_learning: shareLearning }),
+    setShareLearning: (share: boolean) => rpc<boolean>('set_share_learning', { p_share: share }),
+    friends: () => rpc<Friends>('my_friends'),
+    removeFriend: (userId: string) => rpc<void>('remove_friend', { p_user: userId }),
+    /** A retry must reuse the same requestId: one kudos per request, once per entry per friend. */
+    kudos: (eventId: string, requestId: string) => rpc<KudosResult>('give_learning_kudos', { p_event: eventId, p_request: requestId }),
+    cheers: (unseenOnly = true) => rpc<CheerItem[]>('my_cheers', { p_unseen_only: unseenOnly }),
+    markCheersSeen: () => rpc<number>('mark_cheers_seen'),
     /** Backup "only from now" when it is turned on for the challenge (no earlier history uploaded). */
     backupFromNow: () => rpc<unknown>('backup_from_now'),
     async displayName(): Promise<string> {
+      if (deviceOffline()) throw new SyncError('offline', 'offline');
       const { data } = await sb.from('profiles').select('display_name').maybeSingle();
       return (data as { display_name?: string } | null)?.display_name ?? '';
     },

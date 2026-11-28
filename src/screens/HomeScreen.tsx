@@ -121,6 +121,17 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
             {calendar.day.hebrewDate}
             {calendar.day.parsha ? ` · ${calendar.day.parsha}` : ''}
           </span>
+          {/* The level, visible on the first screen (owner's request, 28.11.2026); tap for the details. */}
+          <button
+            type="button"
+            onClick={onOpenProgress}
+            className="self-start mt-1 inline-flex flex-row items-center gap-1.5 rounded-full bg-brand-soft text-brand px-3 min-h-[44px] -my-1.5 text-[13px] font-extrabold"
+            aria-label={`דרגה ${derived.level.level} – ${derived.level.name}. להתקדמות`}
+            data-testid="home-level"
+          >
+            <AppIcon name="star" size={14} color={ds.brand} strokeWidth={2.4} />
+            דרגה <Num>{derived.level.level}</Num> · {derived.level.name}
+          </button>
         </div>
         <button
           type="button"

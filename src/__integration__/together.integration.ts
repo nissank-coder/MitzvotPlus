@@ -101,8 +101,8 @@ class Phone {
     await this.api.signOut();
     this.userId = '';
   }
-  async learn(key = 'torahStudy') {
-    this.state = reducer(this.state, { type: 'addAction', payload: { key, now: Date.now(), dateKey: today() } as never });
+  async learn(key = 'torahStudy', refId?: string) {
+    this.state = reducer(this.state, { type: 'addAction', payload: { key, now: Date.now(), dateKey: today(), refId } as never });
     await this.storage.save(this.state);
     return this.state.logs[0]!;
   }
@@ -210,7 +210,7 @@ describe(`learning together – two people (${STAGING ? 'HOSTED Supabase staging
     challengeId = inv.challengeId;
     step('A created an invitation', /^[A-HJ-NP-Z2-9]{8}$/.test(inv.code));
     const pv = await B.together.preview(inv.code);
-    expect(step('B sees the inviter and the terms before joining', pv.state === 'ok' && pv.target === 3 && pv.days === 7, pv)).toBe(true);
+    expect(step('B sees the inviter and the terms before joining', pv.state === 'ok' && pv.kind === 'challenge' && pv.target === 3 && pv.days === 7, pv)).toBe(true);
     expect((await B.together.join(inv.code, false)).state).toBe('terms_required');
     const jn = await B.together.join(inv.code, true);
     expect(step('B joined', jn.state === 'joined')).toBe(true);
@@ -293,5 +293,56 @@ describe(`learning together – two people (${STAGING ? 'HOSTED Supabase staging
     expect(step('after a restart A has the same entries and nothing left to send', again.state.logs.length === A.state.logs.length && box.every((o) => o.status !== 'pending'), { logs: [again.state.logs.length, A.state.logs.length], outbox: box.map((o) => `${o.operation}:${o.status}`) })).toBe(true);
     await B.together.leave(challengeId);
     expect(step('B left → A sees "left"', (await progressOf(A, B))?.visibility === 'left')).toBe(true);
+  });
+
+  // After the first two-phone test (28.11.2026): friends, kudos on learning, the cheers inbox,
+  // in-app invitations and unblocking – the same app code against the same server.
+  it('13. friends: one code, an explicit yes; a friend sees WHAT was learned (by choice) and gives יישר כוח once', async () => {
+    const fi = await A.together.createFriendInvite();
+    const pv = await B.together.preview(`הזמנה להיות חברים ב"לומדים יחד" במצוות+. הקוד: ${fi.code}`.match(/[A-Z0-9]{8}/)![0]);
+    expect(step('B sees a friend invitation from A', pv.state === 'ok' && pv.kind === 'friend' && pv.inviter === 'אבי (בדיקה)', pv)).toBe(true);
+    const acc = await B.together.acceptFriend(fi.code, true);
+    expect(step('B says yes and chooses to share learning', acc.state === 'friends')).toBe(true);
+    await A.together.setShareLearning(true);
+    const e = await A.learn('learningTrack', `dailyHalacha:${today()}`);
+    await A.sync();
+    const fb = await B.together.friends();
+    const item = fb.friends.find((f) => f.userId === A.userId)?.learning.find((l) => l.eventId === e.id);
+    expect(step("B sees A's learning by name – הלכה יומית – with no time", item?.track === 'dailyHalacha' && !('occurredAt' in (item ?? {})), item)).toBe(true);
+    const req = crypto.randomUUID();
+    expect(step('B gives יישר כוח on it', (await B.together.kudos(e.id, req)) === 'ok')).toBe(true);
+    expect(step('the same tap again (a retry) is not a second one', (await B.together.kudos(e.id, req)) === 'duplicate')).toBe(true);
+    expect(step('once per entry per friend', (await B.together.kudos(e.id, crypto.randomUUID())) === 'already')).toBe(true);
+    expect(step('C (not a friend) sees nothing of A', !(await C.together.friends()).friends.some((f) => f.userId === A.userId))).toBe(true);
+  });
+
+  it('14. the cheers inbox: A gets the new יישר כוח once; then a challenge invitation inside the app, no code typed', async () => {
+    const inbox = await A.together.cheers(true);
+    expect(step('A has a new יישר כוח from B on הלכה יומית', inbox.some((c) => c.kind === 'learning' && c.from === 'בתיה (בדיקה)' && c.track === 'dailyHalacha'), inbox)).toBe(true);
+    await A.together.markCheersSeen();
+    expect(step('after "תודה" it is not celebrated again', (await A.together.cheers(true)).length === 0)).toBe(true);
+    const inv = await A.together.inviteFriend(B.userId, tz);
+    const waiting = (await B.together.mine()).invitations.find((i) => i.code === inv.code);
+    expect(step('B sees the invitation waiting in the app, marked as from a friend', waiting?.friend === true, waiting)).toBe(true);
+    const jn = await B.together.join(inv.code, true);
+    expect(step('B joins from the app', jn.state === 'joined')).toBe(true);
+    let refused = false;
+    try {
+      await A.together.inviteFriend(C.userId, tz);
+    } catch {
+      refused = true;
+    }
+    expect(step('A cannot send an in-app invitation to someone A is not connected with', refused)).toBe(true);
+  });
+
+  it('15. a block ends the friendship; the blocker is told why a code fails; unblocking works and restores nothing by itself', async () => {
+    await B.together.block(A.userId);
+    expect(step('A no longer sees B as a friend', !(await A.together.friends()).friends.some((f) => f.userId === B.userId))).toBe(true);
+    const code = (await A.together.createFriendInvite()).code;
+    expect(step('B (who blocked) is told the code is from someone B blocked', (await B.together.preview(code)).state === 'blocked_by_me')).toBe(true);
+    expect(step('B sees A in the blocked list', (await B.together.blocks()).some((b) => b.userId === A.userId))).toBe(true);
+    await B.together.unblock(A.userId);
+    expect(step('unblocked: the code works again', (await B.together.preview(code)).state === 'ok')).toBe(true);
+    expect(step('…and the friendship did not come back by itself', !(await B.together.friends()).friends.some((f) => f.userId === A.userId))).toBe(true);
   });
 });

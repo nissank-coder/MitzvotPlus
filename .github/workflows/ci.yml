@@ -104,6 +104,11 @@ jobs:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
           DB_FAULT: supabase/tests/fault-injection-together.sql
         run: "! node scripts/db/test-db.mjs > /dev/null"
+      - name: Fault injection, friends and cheers – learning shown without the friend's choice, one entry cheered twice (must FAIL)
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+          DB_FAULT: supabase/tests/fault-injection-friends.sql
+        run: "! node scripts/db/test-db.mjs > /dev/null"
       - name: Integration – the app's account + sync code against the local Supabase stand-in
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
