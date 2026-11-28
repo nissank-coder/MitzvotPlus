@@ -27,13 +27,13 @@ describe('friends and cheers – on the device', () => {
     expect(learningTitle('learningTrack', 'something-new')).toBe('לימוד יומי');
   });
 
-  it('the celebration says who and for what', () => {
+  it('the celebration says from whom and for what – without a gendered verb', () => {
     const one = [{ kind: 'learning' as const, id: 'l1', from: 'ניסן2', at: '', seen: false, day: '2026-11-28', action: 'learningTrack', track: 'dailyHalacha' }];
-    expect(cheersLine(one, 'שכוייח')).toBe('ניסן2 נתן לך שכוייח על הלכה יומית');
+    expect(cheersLine(one, 'שכוייח')).toBe('שכוייח מניסן2 על הלכה יומית');
     const two = [...one, { kind: 'challenge' as const, id: 'c1', from: 'ניסן2', at: '', seen: false, day: '2026-11-28' }];
-    expect(cheersLine(two, 'יישר כוח')).toBe('ניסן2 נתן לך יישר כוח פעמיים');
+    expect(cheersLine(two, 'יישר כוח')).toBe('יישר כוח פעמיים מניסן2');
     const three = [...two, { kind: 'challenge' as const, id: 'c2', from: 'דוד', at: '', seen: false, day: '2026-11-28' }];
-    expect(cheersLine(three, 'שכוייח')).toBe('ניסן2 ודוד נתנו לך שכוייח 3 פעמים');
+    expect(cheersLine(three, 'שכוייח')).toBe('שכוייח 3 פעמים מניסן2 ודוד');
   });
 
   it('0–0 is a tie by the rule but said as it is; the rank for challenges completed together', () => {

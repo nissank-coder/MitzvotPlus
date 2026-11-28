@@ -733,7 +733,7 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning }
                     <span className="flex-1 flex flex-col">
                       <span className="text-[16px] font-extrabold text-ink">{f.name}</span>
                       <span className="text-[12px] text-ink-muted">
-                        {f.sharesLearning ? (f.learning.length ? `למד השבוע ${new Set(f.learning.map((l) => l.date)).size} ימים` : 'עוד לא נרשם לימוד השבוע') : 'לא משתף מה הוא לומד'}
+                        {f.sharesLearning ? (f.learning.length ? `השבוע: ${new Set(f.learning.map((l) => l.date)).size} ימי לימוד` : 'עוד לא נרשם לימוד השבוע') : 'הלימוד לא משותף'}
                       </span>
                     </span>
                   </div>
@@ -920,7 +920,7 @@ function CheersPill({ count, mine, word }: { count: number; mine: boolean; word:
   ) : (
     <span className="self-start inline-flex flex-row items-center gap-1.5 rounded-full bg-brand-soft text-brand px-3 min-h-[30px] text-[13px] font-extrabold">
       <AppIcon name="heart" size={14} color={ds.brand} strokeWidth={2.4} />
-      קיבל <Num>{count}</Num> {word}
+      <Num>{count}</Num> {word}
     </span>
   );
 }

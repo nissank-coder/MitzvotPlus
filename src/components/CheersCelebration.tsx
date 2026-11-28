@@ -34,16 +34,18 @@ export const setCheerSound = (on: boolean) => {
 /** Fired by screens after an action that may bring new cheers (e.g. a refresh in "לומדים יחד"). */
 export const requestCheersCheck = () => window.dispatchEvent(new Event('mitzvot:cheers-check'));
 
-/** The sentence under the big word: who, and for what. */
+/**
+ * The sentence under the big word: from whom, and for what. Said without a verb ("שכוייח מבתיה על
+ * הלכה יומית"): the app does not know a friend's gender, and a name says nothing about it.
+ */
 export function cheersLine(items: CheerItem[], word: string): string {
   const names = [...new Set(items.map((i) => i.from))];
   const who = names.length === 1 ? names[0]! : names.length === 2 ? `${names[0]} ו${names[1]}` : `${names[0]} ועוד ${names.length - 1}`;
-  const gave = names.length === 1 ? 'נתן לך' : 'נתנו לך';
   if (items.length === 1) {
     const it = items[0]!;
-    return it.kind === 'learning' ? `${who} ${gave} ${word} על ${learningTitle(it.action, it.track)}` : `${who} ${gave} ${word} באתגר הלימוד`;
+    return it.kind === 'learning' ? `${word} מ${who} על ${learningTitle(it.action, it.track)}` : `${word} מ${who} באתגר הלימוד`;
   }
-  return `${who} ${gave} ${word} ${items.length === 2 ? 'פעמיים' : `${items.length} פעמים`}`;
+  return `${word} ${items.length === 2 ? 'פעמיים' : `${items.length} פעמים`} מ${who}`;
 }
 
 const COLORS = ['#71E000', '#263A80', '#F4B942', '#E9EEFA', '#4FA300', '#C7D2F0'];

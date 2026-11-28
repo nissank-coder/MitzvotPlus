@@ -229,7 +229,7 @@ try {
     await openTogether(A);
     await A.p.locator('[data-testid="cheers-celebration"]').waitFor({ timeout: 60000 });
     await pause(1200);
-  }, async () => (await text(A, '[data-testid="cheers-word"]')).includes('שכוייח') && /בתיה נתן לך שכוייח על הלכה יומית/.test(await text(A, '[data-testid="cheers-line"]')));
+  }, async () => (await text(A, '[data-testid="cheers-word"]')).includes('שכוייח') && /שכוייח מבתיה על הלכה יומית/.test(await text(A, '[data-testid="cheers-line"]')));
 
   await step('"תודה" – and the learning shows the cheer it received, prominently', async () => {
     await A.p.click('[data-testid="cheers-thanks"]');
