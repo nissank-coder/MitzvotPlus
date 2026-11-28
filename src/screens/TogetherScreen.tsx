@@ -259,11 +259,32 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning }
     return () => window.clearInterval(t);
   }, [view, run, loadProgress]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The hub: friends and invitations change on the other phone – read again when the tab changes and
+  // every 30 seconds while it is on screen (quietly; offline keeps the last state).
+  useEffect(() => {
+    if (!consented || view.kind !== 'hub') return;
+    const t = window.setInterval(() => {
+      void loadMine().catch(() => undefined);
+      void loadFriends().catch(() => undefined);
+    }, 30_000);
+    return () => window.clearInterval(t);
+  }, [consented, view.kind, loadMine, loadFriends]);
+  const firstTab = useRef(true);
+  useEffect(() => {
+    if (firstTab.current) {
+      firstTab.current = false;
+      return;
+    }
+    if (!consented) return;
+    void (tab === 'friends' ? loadFriends() : loadMine()).catch(() => undefined);
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const offline = offlineSince !== null;
   const toHub = () => {
     setView({ kind: 'hub' });
     setProgress(null);
     void loadMine().catch(() => undefined);
+    void loadFriends().catch(() => undefined);
   };
   const header = (subtitle?: string) => <ScreenHeader title="לומדים יחד" subtitle={subtitle ?? 'אתגר לימוד פרטי עם חבר'} onBack={view.kind === 'hub' ? onBack : toHub} />;
   const feedback = (
