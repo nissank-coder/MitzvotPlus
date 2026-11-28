@@ -1,7 +1,7 @@
 {
   "target": "hosted Supabase staging",
   "build": "web staging build (VITE_SOCIAL, VITE_WEB_SQLITE, VITE_AUTH_PASSWORD) – Chromium 390×844 ×2, not phones",
-  "commit": "5c2d489fe896dd7fcc5e34651871fc84d05235d2",
+  "commit": "60dd00d8c5737e9d8ec8a3b8e9e950ec7b3eb08c",
   "steps": [
     {
       "step": "both open the app, sign in with their own test account (A prays nusach Ashkenaz)",
