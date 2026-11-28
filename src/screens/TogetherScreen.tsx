@@ -178,11 +178,15 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning }
       setBusy(false);
     }
   }, []);
+  // The store's runSync changes with every state change; read it through a ref so the loads below
+  // (and the effects that use them) do not restart – and clear the messages – on every entry.
+  const runSyncRef = useRef(runSync);
+  runSyncRef.current = runSync;
   /** Sends this device's entries first (backup must be on), then reads the server's numbers. */
   const sync = useCallback(async () => {
     if (!ready || !ready.consent.cloudBackup) return;
-    await runSync(ready.api.remote(), true).catch(() => undefined);
-  }, [ready, runSync]);
+    await runSyncRef.current(ready.api.remote(), true).catch(() => undefined);
+  }, [ready]);
   const loadMine = useCallback(
     () =>
       fromServer(async () => {
@@ -220,14 +224,20 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning }
   );
 
   const consented = Boolean(ready?.consent.social && ready.consent.cloudBackup);
+  const loadedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!consented) return;
+    if (!consented || !ready) {
+      loadedFor.current = null; // after "stop sharing" and a new yes, read everything again
+      return;
+    }
+    if (loadedFor.current === ready.user.id) return;
+    loadedFor.current = ready.user.id; // once per account; later reads are the user's or the timers'
     void run(async () => {
       await sync();
       await loadMine();
       await loadFriends();
     });
-  }, [consented, run, sync, loadMine, loadFriends]);
+  }, [consented, ready, run, sync, loadMine, loadFriends]);
   // Back online: read again.
   useEffect(() => {
     const again = () => {
