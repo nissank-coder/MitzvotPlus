@@ -265,7 +265,7 @@ try {
   const fnPriv = async (role) => (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and has_function_privilege('${role}', p.oid, 'execute') order by 1`)).rows.map((r) => r.proname);
   check((await fnPriv('anon')).length === 0, '14: the anonymous role can call no function', (await fnPriv('anon')).join(','));
   // + learning together: create / preview / join an invitation, read, cheer, leave, another round.
-  const API = ['backup_from_now', 'backup_state', 'block_user', 'cheer_together', 'create_challenge_invite', 'create_invite', 'delete_my_account', 'export_my_data', 'get_blessing_goals', 'give_kudos', 'join_challenge_invite', 'leave_together', 'my_together', 'preview_challenge_invite', 'pull_events', 'redeem_invite', 'rematch_together', 'set_backup_scope', 'set_blessing_goals', 'set_consent', 'share_achievement', 'submit_events', 'submit_report', 'together_progress'];
+  const API = ['accept_friend_invite', 'backup_from_now', 'backup_state', 'block_user', 'cheer_together', 'create_challenge_invite', 'create_friend_invite', 'create_invite', 'delete_my_account', 'export_my_data', 'get_blessing_goals', 'give_kudos', 'give_learning_kudos', 'join_challenge_invite', 'leave_together', 'mark_cheers_seen', 'my_blocks', 'my_cheers', 'my_friends', 'my_together', 'preview_challenge_invite', 'preview_invite', 'pull_events', 'redeem_invite', 'rematch_together', 'remove_friend', 'set_backup_scope', 'set_blessing_goals', 'set_consent', 'set_share_learning', 'share_achievement', 'submit_events', 'submit_report', 'together_progress', 'unblock_user'];
   check(JSON.stringify(await fnPriv('authenticated')) === JSON.stringify(API), '14: signed-in users can call exactly the API functions', (await fnPriv('authenticated')).join(','));
   const writes = (await db.query("select c.relname || ':' || string_agg(p, ',' order by p) w from pg_class c join pg_namespace n on n.oid = c.relnamespace cross join unnest(array['INSERT','UPDATE','DELETE']) p where n.nspname = 'public' and c.relkind = 'r' and (has_table_privilege('authenticated', c.oid, p) or (p <> 'DELETE' and has_any_column_privilege('authenticated', c.oid, p))) group by c.relname order by 1")).rows.map((r) => r.w);
   const WRITES = ['blocks:DELETE', 'friendships:DELETE', 'group_members:DELETE', 'groups:DELETE,INSERT,UPDATE', 'invites:DELETE', 'kudos:DELETE', 'profiles:UPDATE', 'shared_achievements:DELETE', 'social_profiles:DELETE,INSERT,UPDATE'];
@@ -556,6 +556,9 @@ try {
   check(fa?.state === 'finished' && memberOf(fa, TA)?.days === 3 && memberOf(fa, TB)?.days === 2, '20: after it closes: A 3 days, B 2 (a day after the end does not count)', JSON.stringify(fa?.members));
   check(fa?.result?.outcome === 'first' && fa.result.met === true && fb?.result?.outcome === 'second' && fb.result.met === false, '20: the result by the agreed rule – more days first, the goal of 3 met or not', JSON.stringify([fa?.result, fb?.result]));
   check((await tg(TB, 'select public.cheer_together($1, $2, $3) r', [inv.challengeId, TA, randomUUID()])) === 'unavailable', '20: no cheering after the challenge closed');
+  const metA = (await tg(TA, 'select public.my_together() r'))?.challenges?.find((c) => c.id === inv.challengeId)?.met;
+  const metB = (await tg(TB, 'select public.my_together() r'))?.challenges?.find((c) => c.id === inv.challengeId)?.met;
+  check(metA === true && metB === false, '20: my challenges say whether I reached the goal (A yes, B no)', JSON.stringify([metA, metB]));
 
   const again = await tg(TA, 'select public.rematch_together($1) r', [inv.challengeId]);
   check((await tg(TC, 'select public.preview_challenge_invite($1) r', [again?.code]))?.state === 'invalid', '20: another round: only the partner can use that invitation');
@@ -580,6 +583,108 @@ try {
   check(before.rows[0]?.outcome === 'rejected' && before.rows[0]?.reason === 'before_backup_floor', '20: an entry recorded before it is not uploaded', JSON.stringify(before.rows));
   check((await tg(TA, 'select public.backup_from_now() r'))?.floor === null, '20: an account that already has entries on the server keeps its history (no floor added later)');
 
+  }
+
+  {
+  // 21. Friends and cheers (after the first two-phone test): a friend code in the same code space,
+  //     an explicit yes, sharing WHAT was learned only by choice (learning only, no time), יישר כוח on
+  //     one entry (once, retry-safe, not on an undone entry), one inbox for every cheer with "seen",
+  //     in-app challenge invitations only to a friend, removing, blocking and unblocking.
+  const FA = await newUser();
+  const FB = await newUser();
+  const FC = await newUser();
+  const q = async (uid, sql, params = []) => (await as(uid, sql, params)).rows[0]?.r;
+  const qe = async (uid, sql, params = []) => (await as(uid, sql, params)).error ?? '';
+  check(/consent_required/.test(await qe(FA, 'select public.create_friend_invite() r')), '21: no friend invitation without social consent');
+  for (const u of [FA, FB, FC]) await as(u, 'select public.set_consent(true, true)');
+  await as(FA, "update public.profiles set display_name = 'אהרן'");
+  await as(FB, "update public.profiles set display_name = 'ברוך'");
+  const fi = await q(FA, 'select public.create_friend_invite() r');
+  check(/^[A-HJ-NP-Z2-9]{8}$/.test(fi?.code ?? ''), '21: a friend invitation is an 8-character code, like a challenge code', JSON.stringify(fi));
+  const fp = await q(FB, 'select public.preview_invite($1) r', [fi.code.toLowerCase()]);
+  check(fp?.state === 'ok' && fp.kind === 'friend' && fp.inviter === 'אהרן' && fp.alreadyFriends === false, '21: the receiver sees a FRIEND invitation and who sends it', JSON.stringify(fp));
+  const ci = await q(FA, "select public.create_challenge_invite('learn-3-of-7') r");
+  const cp = await q(FB, 'select public.preview_invite($1) r', [ci.code]);
+  check(cp?.state === 'ok' && cp.kind === 'challenge' && cp.target === 3 && cp.inviter === 'אהרן', '21: one code box – a challenge code previews as a challenge', JSON.stringify(cp));
+  check((await q(FB, 'select public.join_challenge_invite($1, true) r', [fi.code]))?.state === 'invalid', '21: a friend code cannot be used to join a challenge');
+  check((await q(FB, 'select public.accept_friend_invite($1, false) r', [fi.code]))?.state === 'terms_required', '21: becoming friends needs an explicit yes');
+  check((await q(FA, 'select public.accept_friend_invite($1, true) r', [fi.code]))?.state === 'invalid', '21: the sender cannot accept the own invitation');
+  const acc = await q(FB, 'select public.accept_friend_invite($1, true, true) r', [fi.code]);
+  check(acc?.state === 'friends' && acc.friend === 'אהרן', '21: B says yes – friends (and chooses to share learning)', JSON.stringify(acc));
+  check((await q(FC, 'select public.accept_friend_invite($1, true) r', [fi.code]))?.state === 'invalid', '21: a used friend code lets nobody else in');
+  let fa = await q(FA, 'select public.my_friends() r');
+  check(fa?.friends?.length === 1 && fa.friends[0].name === 'ברוך' && fa.friends[0].sharesLearning === true, '21: A sees B as a friend who shares learning', JSON.stringify(fa?.friends));
+  check(fa?.me?.shareLearning === false && fa.myLearning.length === 0, '21: A did not choose to share – off by default');
+
+  const d0 = Date.now();
+  const dk = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(d0));
+  let sbf = reducer(createFreshState(d0), { type: 'addAction', payload: { key: 'learningTrack', now: d0, dateKey: dk, refId: `dailyHalacha:${dk}` } });
+  sbf = reducer(sbf, { type: 'addAction', payload: { key: 'torahStudy', now: d0 + 1, dateKey: dk } });
+  sbf = reducer(sbf, { type: 'addAction', payload: { key: 'chesed', now: d0 + 2, dateKey: dk } });
+  sbf = reducer(sbf, { type: 'addAction', payload: { key: 'shacharit', now: d0 + 3, dateKey: dk } });
+  const subB = await submit(FB, eventsFrom(sbf, 'dev-fb'));
+  check(subB.rows.length === 4 && subB.rows.every((r) => r.outcome === 'accepted'), '21: B backs up two learning entries, an act of kindness and a prayer', JSON.stringify(subB.rows) + (subB.error ?? ''));
+  fa = await q(FA, 'select public.my_friends() r');
+  const items = fa?.friends?.[0]?.learning ?? [];
+  check(items.length === 2 && items.every((i) => ['learningTrack', 'torahStudy'].includes(i.action)), "21: A sees B's two learning entries – not the act of kindness, not the prayer", JSON.stringify(items));
+  check(items.some((i) => i.track === 'dailyHalacha') && !/T\d\d:\d\d|installation|minyan|occurred/.test(JSON.stringify(items)), '21: …with the name of the track only – no time, no device', JSON.stringify(items));
+  check((await q(FC, 'select public.my_friends() r'))?.friends?.length === 0, '21: C (not a friend) sees nobody');
+
+  const halacha = items.find((i) => i.track === 'dailyHalacha');
+  const torah = items.find((i) => i.action === 'torahStudy');
+  const k1 = randomUUID();
+  check((await q(FA, 'select public.give_learning_kudos($1, $2) r', [halacha.eventId, k1])) === 'ok', "21: A gives יישר כוח on B's learning");
+  check((await q(FA, 'select public.give_learning_kudos($1, $2) r', [halacha.eventId, k1])) === 'duplicate', '21: the same tap sent again (a retry) is not counted twice');
+  check((await q(FA, 'select public.give_learning_kudos($1, $2) r', [halacha.eventId, randomUUID()])) === 'already', '21: once per entry per friend');
+  check((await q(FC, 'select public.give_learning_kudos($1, $2) r', [halacha.eventId, randomUUID()])) === 'unavailable', '21: C (not a friend) cannot');
+  check((await q(FB, 'select public.give_learning_kudos($1, $2) r', [halacha.eventId, randomUUID()])) === 'unavailable', '21: nobody cheers oneself');
+  const fb = await q(FB, 'select public.my_friends() r');
+  check(fb?.myLearning?.find((i) => i.eventId === halacha.eventId)?.kudos === 1, '21: B sees one יישר כוח on that entry', JSON.stringify(fb?.myLearning));
+
+  let inbox = await q(FB, 'select public.my_cheers() r');
+  check(inbox?.length === 1 && inbox[0].kind === 'learning' && inbox[0].from === 'אהרן' && inbox[0].track === 'dailyHalacha' && inbox[0].seen === false, "21: B's inbox – a new יישר כוח from A on הלכה יומית", JSON.stringify(inbox));
+  check((await q(FB, 'select public.mark_cheers_seen() r')) === 1 && (await q(FB, 'select public.my_cheers() r'))?.length === 0, '21: once seen, it is not celebrated again');
+  check((await q(FB, 'select public.my_cheers(false) r'))?.length === 1, '21: …and stays in the history');
+  await q(FB, 'select public.join_challenge_invite($1, true) r', [ci.code]);
+  await q(FA, 'select public.cheer_together($1, $2, $3) r', [ci.challengeId, FB, randomUUID()]);
+  inbox = await q(FB, 'select public.my_cheers() r');
+  check(inbox?.length === 1 && inbox[0].kind === 'challenge' && inbox[0].from === 'אהרן', '21: a challenge cheer arrives in the same inbox', JSON.stringify(inbox));
+
+  const voidT = { eventId: `void:${torah.eventId}`, operation: 'void', targetEventId: torah.eventId, payload: JSON.parse(voidEventPayload(`void:${torah.eventId}`, torah.eventId, 'dev-fb', d0 + 5000)) };
+  await submit(FB, [voidT]);
+  fa = await q(FA, 'select public.my_friends() r');
+  check(fa?.friends?.[0]?.learning?.length === 1 && (await q(FA, 'select public.give_learning_kudos($1, $2) r', [torah.eventId, randomUUID()])) === 'unavailable', '21: an undone entry disappears from the feed and cannot be cheered', JSON.stringify(fa?.friends?.[0]?.learning));
+  await as(FB, 'select public.set_share_learning(false)');
+  fa = await q(FA, 'select public.my_friends() r');
+  check(fa?.friends?.[0]?.sharesLearning === false && fa.friends[0].learning.length === 0 && (await q(FA, 'select public.give_learning_kudos($1, $2) r', [halacha.eventId, randomUUID()])) === 'unavailable', '21: B stops sharing – A sees no entry and cannot cheer one');
+  await as(FB, 'select public.set_share_learning(true)');
+
+  const inApp = await q(FA, "select public.create_challenge_invite('learn-3-of-7', 'Asia/Jerusalem', $1) r", [FB]);
+  check(Boolean(inApp?.code) && (await q(FB, 'select public.my_together() r'))?.invitations?.some((i) => i.code === inApp.code), '21: A invites friend B inside the app – B sees it waiting, nothing to type');
+  check(/unavailable/.test(await qe(FA, "select public.create_challenge_invite('learn-3-of-7', 'Asia/Jerusalem', $1) r", [FC])), '21: …but not someone A has no connection with');
+
+  const exA = await q(FA, 'select public.export_my_data() r');
+  const exB = await q(FB, 'select public.export_my_data() r');
+  check(exA?.learningKudosGiven?.length === 1 && exB?.learningKudosReceived?.length === 1 && exA.togetherInvitations.some((i) => i.kind === 'friend'), '21: the export includes friend invitations and kudos given and received');
+
+  await as(FB, 'select public.remove_friend($1)', [FA]);
+  check((await q(FA, 'select public.my_friends() r'))?.friends?.length === 0 && (await q(FA, 'select public.give_learning_kudos($1, $2) r', [halacha.eventId, randomUUID()])) === 'unavailable', '21: removing a friend ends the visibility both ways');
+
+  const fi2 = await q(FA, 'select public.create_friend_invite() r');
+  await q(FB, 'select public.accept_friend_invite($1, true) r', [fi2.code]);
+  check((await q(FA, 'select public.my_friends() r'))?.friends?.length === 1 && (await q(FB, 'select public.preview_invite($1) r', [ (await q(FA, 'select public.create_friend_invite() r')).code ]))?.alreadyFriends === true, '21: friends again with a new code (the preview says they already are)');
+  await as(FB, 'select public.block_user($1)', [FA]);
+  check((await q(FA, 'select public.my_friends() r'))?.friends?.length === 0 && (await q(FB, 'select public.my_cheers(false) r'))?.length === 0, "21: a block ends the friendship and hides the blocked person's cheers");
+  const blocks = await q(FB, 'select public.my_blocks() r');
+  check(blocks?.length === 1 && blocks[0].name === 'אהרן', '21: B sees whom B blocked, by name', JSON.stringify(blocks));
+  const fromBlocked = await q(FA, 'select public.create_friend_invite() r');
+  check((await q(FB, 'select public.preview_invite($1) r', [fromBlocked.code]))?.state === 'blocked_by_me', '21: the one who blocked is told why the code does not work');
+  const fromBlocker = await q(FB, 'select public.create_friend_invite() r');
+  check((await q(FA, 'select public.preview_invite($1) r', [fromBlocker.code]))?.state === 'invalid', '21: the blocked person learns nothing (the same answer as a wrong code)');
+  await as(FB, 'select public.unblock_user($1)', [FA]);
+  check((await q(FB, 'select public.my_blocks() r'))?.length === 0 && (await q(FB, 'select public.preview_invite($1) r', [fromBlocked.code]))?.state === 'ok' && (await q(FA, 'select public.my_friends() r'))?.friends?.length === 0, '21: unblocking – the code works again; the friendship does not come back by itself');
+  check((await as(FC, 'select * from public.learning_kudos')).error !== null, '21: the kudos table is not readable directly');
+  check((await as(null, 'select public.my_friends()')).error !== null && (await as(null, 'select public.my_cheers()')).error !== null, '21: the anonymous role cannot call the friend functions');
   }
   await c1.end();
   await c2.end();

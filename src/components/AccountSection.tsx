@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { accountApi, AccountApi, AccountUser, Consent } from '../backend/account';
+import { accountApi, AccountApi, AccountUser, clearConsentCache, Consent } from '../backend/account';
+import { clearSnapshot } from '../backend/togetherCache';
 import { supabaseClient } from '../backend/supabase';
 import { BACKEND } from '../backend/config';
 import { AuthCallback, authRedirect, enabledProviders, OAuthProvider, onAuthCallback, parseAuthCallback } from '../backend/oauth';
@@ -196,6 +197,7 @@ export default function AccountSection() {
     const { serverRevoked } = await api.signOut();
     setUser(null);
     await switchSpace(GUEST, wipe ? { deleteSpace: mine } : {});
+    if (wipe) forgetOfflineCopies(user.id);
     setStatus({ state: 'signed-out' });
     setNotice(serverRevoked ? 'התנתקת.' : 'התנתקת במכשיר הזה. השרת לא היה זמין, והחיבור הישן יפוג מעצמו.');
   };
@@ -413,15 +415,23 @@ export default function AccountSection() {
         onConfirm={() =>
           run(async () => {
             const mine = spaceOf(user!);
+            const gone = user!.id;
             cancelSync();
             await api.deleteAccount();
             setUser(null);
             setStatus({ state: 'signed-out' });
             await switchSpace(GUEST, { deleteSpace: mine });
+            forgetOfflineCopies(gone);
           })
         }
         onClose={() => setDialog(null)}
       />
     </div>
   );
+}
+
+/** The offline copies of an account's server state on this device ("לומדים יחד", consent). */
+function forgetOfflineCopies(userId: string) {
+  clearSnapshot(userId);
+  clearConsentCache(userId);
 }

@@ -1,0 +1,375 @@
+{
+  "target": "hosted Supabase (xietijnljqrucdirwfxb)",
+  "at": "2026-11-28T19:08:17.843Z",
+  "steps": [
+    {
+      "at": "2026-11-28T19:07:51.977Z",
+      "step": "three accounts, three ids",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:07:57.079Z",
+      "step": "consent on both sides",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:07:57.668Z",
+      "step": "A created an invitation",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:07:57.825Z",
+      "step": "B sees the inviter and the terms before joining",
+      "ok": true,
+      "detail": {
+        "days": 7,
+        "kind": "challenge",
+        "state": "ok",
+        "target": 3,
+        "inviter": "אבי (בדיקה)",
+        "expiresAt": "2026-12-05T19:07:57.352759+00:00",
+        "definition": "learn-3-of-7"
+      }
+    },
+    {
+      "at": "2026-11-28T19:07:58.517Z",
+      "step": "B joined",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:07:58.857Z",
+      "step": "C cannot use the used code",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:07:59.240Z",
+      "step": "C cannot see the challenge",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:07:59.398Z",
+      "step": "before: A has 0 learning days for B",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:07:59.420Z",
+      "step": "the entry is in the SQLite outbox before sending",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:01.108Z",
+      "step": "A sync",
+      "ok": true,
+      "detail": {
+        "state": "ok",
+        "at": 1795892880762,
+        "pushed": 1,
+        "pulled": 8,
+        "pending": 0,
+        "rejected": 0
+      }
+    },
+    {
+      "at": "2026-11-28T19:08:01.294Z",
+      "step": "B sees A at 1 learning day (server-confirmed)",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:03.410Z",
+      "step": "after undo, B sees A at 0",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:04.063Z",
+      "step": "first send fails (no connection)",
+      "ok": true,
+      "detail": {
+        "state": "error",
+        "code": "offline",
+        "at": 1795892884750,
+        "pending": 1
+      }
+    },
+    {
+      "at": "2026-11-28T19:08:04.063Z",
+      "step": "the entry is still in the outbox",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:05.953Z",
+      "step": "the retry sends it, and it is accepted",
+      "ok": true,
+      "detail": {
+        "s2": {
+          "state": "ok",
+          "at": 1795896484582,
+          "pushed": 1,
+          "pulled": 1,
+          "pending": 0,
+          "rejected": 0
+        },
+        "item": "accepted"
+      }
+    },
+    {
+      "at": "2026-11-28T19:08:06.129Z",
+      "step": "B sees A at 1 day after the retry",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:07.554Z",
+      "step": "sending the same entry again is a duplicate, not a second entry",
+      "ok": true,
+      "detail": [
+        {
+          "eventId": "log-mx0s95g4-2-bjyr",
+          "outcome": "duplicate",
+          "serverReceivedAtUtc": "2026-11-28T19:08:07.554Z"
+        }
+      ]
+    },
+    {
+      "at": "2026-11-28T19:08:07.699Z",
+      "step": "B sees A at exactly 1 day (two entries, one day; no double count)",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:08.076Z",
+      "step": "B cheers A",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:08.235Z",
+      "step": "the same request again: duplicate",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:08.558Z",
+      "step": "A sees one cheer",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:09.717Z",
+      "step": "no private action on the server",
+      "ok": true,
+      "detail": [
+        "torahStudy",
+        "torahStudy",
+        "learningTrack",
+        "mitzvahStudy",
+        "learningTrack",
+        "learningTrack",
+        "learningTrack",
+        "torahStudy",
+        "torahStudy",
+        "learningTrack",
+        "mitzvahStudy"
+      ]
+    },
+    {
+      "at": "2026-11-28T19:08:10.219Z",
+      "step": "A stops sharing → B no longer sees A",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:10.841Z",
+      "step": "B blocks A → A no longer sees B",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:10.990Z",
+      "step": "…and A cannot cheer B",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:11.293Z",
+      "step": "after unblocking, the agreed progress shows again",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:11.986Z",
+      "step": "C's space on the same device has none of A's entries",
+      "ok": true,
+      "detail": {
+        "aLogs": 6
+      }
+    },
+    {
+      "at": "2026-11-28T19:08:12.138Z",
+      "step": "C still cannot see the challenge",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:12.519Z",
+      "step": "after a restart A has the same entries and nothing left to send",
+      "ok": true,
+      "detail": {
+        "logs": [
+          6,
+          6
+        ],
+        "outbox": [
+          "create:accepted",
+          "void:accepted",
+          "create:accepted",
+          "create:accepted"
+        ]
+      }
+    },
+    {
+      "at": "2026-11-28T19:08:12.808Z",
+      "step": "B left → A sees \"left\"",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:13.118Z",
+      "step": "B sees a friend invitation from A",
+      "ok": true,
+      "detail": {
+        "kind": "friend",
+        "state": "ok",
+        "inviter": "אבי (בדיקה)",
+        "expiresAt": "2026-12-05T19:08:12.888445+00:00",
+        "alreadyFriends": false
+      }
+    },
+    {
+      "at": "2026-11-28T19:08:13.266Z",
+      "step": "B says yes and chooses to share learning",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:14.619Z",
+      "step": "B sees A's learning by name – הלכה יומית – with no time",
+      "ok": true,
+      "detail": {
+        "date": "2026-11-28",
+        "kudos": 0,
+        "track": "dailyHalacha",
+        "action": "learningTrack",
+        "eventId": "log-mx0s9d5y-5-y6ea",
+        "kudosFromMe": false
+      }
+    },
+    {
+      "at": "2026-11-28T19:08:14.767Z",
+      "step": "B gives יישר כוח on it",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:14.928Z",
+      "step": "the same tap again (a retry) is not a second one",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:15.075Z",
+      "step": "once per entry per friend",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:15.245Z",
+      "step": "C (not a friend) sees nothing of A",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:15.407Z",
+      "step": "A has a new יישר כוח from B on הלכה יומית",
+      "ok": true,
+      "detail": [
+        {
+          "at": "2026-11-28T19:08:14.69468+00:00",
+          "id": "l1",
+          "day": "2026-11-28",
+          "from": "בתיה (בדיקה)",
+          "kind": "learning",
+          "seen": false,
+          "track": "dailyHalacha",
+          "action": "learningTrack"
+        },
+        {
+          "at": "2026-11-28T19:08:07.997588+00:00",
+          "id": "c7",
+          "day": "2026-11-28",
+          "from": "בתיה (בדיקה)",
+          "kind": "challenge",
+          "seen": false
+        },
+        {
+          "at": "2026-11-27T12:47:09.616446+00:00",
+          "id": "c3",
+          "day": "2026-11-27",
+          "from": "בתיה (בדיקה)",
+          "kind": "challenge",
+          "seen": false
+        },
+        {
+          "at": "2026-11-27T12:37:51.75246+00:00",
+          "id": "c2",
+          "day": "2026-11-27",
+          "from": "בתיה (בדיקה)",
+          "kind": "challenge",
+          "seen": false
+        },
+        {
+          "at": "2026-11-27T12:34:23.81079+00:00",
+          "id": "c1",
+          "day": "2026-11-27",
+          "from": "בתיה (בדיקה)",
+          "kind": "challenge",
+          "seen": false
+        }
+      ]
+    },
+    {
+      "at": "2026-11-28T19:08:15.708Z",
+      "step": "after \"תודה\" it is not celebrated again",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:16.278Z",
+      "step": "B sees the invitation waiting in the app, marked as from a friend",
+      "ok": true,
+      "detail": {
+        "code": "SJASWVWX",
+        "friend": true,
+        "inviter": "אבי (בדיקה)",
+        "expiresAt": "2026-12-05T19:08:15.787098+00:00"
+      }
+    },
+    {
+      "at": "2026-11-28T19:08:16.434Z",
+      "step": "B joins from the app",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:16.594Z",
+      "step": "A cannot send an in-app invitation to someone A is not connected with",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:16.896Z",
+      "step": "A no longer sees B as a friend",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:17.188Z",
+      "step": "B (who blocked) is told the code is from someone B blocked",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:17.380Z",
+      "step": "B sees A in the blocked list",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:17.692Z",
+      "step": "unblocked: the code works again",
+      "ok": true
+    },
+    {
+      "at": "2026-11-28T19:08:17.842Z",
+      "step": "…and the friendship did not come back by itself",
+      "ok": true
+    }
+  ]
+}

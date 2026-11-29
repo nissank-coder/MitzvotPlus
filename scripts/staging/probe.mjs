@@ -66,6 +66,7 @@ const MARKERS = {
   '20261128000002_learning_together': { kind: 'rpc', name: 'create_challenge_invite', body: { p_definition: 'learn-3-of-7' } },
   '20261128000003_backup_from_now': { kind: 'rpc', name: 'backup_from_now', body: {} },
   '20261128000004_export_together': { kind: 'authoritative-only' }, // replaces export_my_data: no new name to look for
+  '20261129000001_friends_and_cheers': { kind: 'rpc', name: 'my_cheers', body: { p_unseen_only: true } },
 };
 
 const classify = (status, code, msg) => {
@@ -133,7 +134,7 @@ for (const [fn, body] of [['pull_events', { p_after: 0, p_limit: 1 }], ['backup_
   const r = await call(`/rest/v1/rpc/${fn}`, { method: 'POST', body: JSON.stringify(body) });
   report.anon[`${fn}()`] = classify(r.status, r.code, r.msg);
 }
-for (const t of ['activity_events', 'profiles', 'daily_scores', 'blessing_goal_history', 'social_profiles', 'together_members']) {
+for (const t of ['activity_events', 'profiles', 'daily_scores', 'blessing_goal_history', 'social_profiles', 'together_members', 'learning_kudos']) {
   const r = await call(`/rest/v1/${t}?select=*&limit=1`);
   report.anon[t] = r.status === 200 ? (Array.isArray(r.json) && r.json.length === 0 ? 'no rows' : 'ROWS VISIBLE') : classify(r.status, r.code, r.msg);
 }

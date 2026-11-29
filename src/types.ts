@@ -17,6 +17,8 @@ export type FeatureKey =
 
 export type IconName =
   | 'home'
+  | 'cloud'
+  | 'copy'
   | 'target'
   | 'plus'
   | 'community'

@@ -1,0 +1,17 @@
+{
+  "staging": {
+    "file": "MitzvotPlus-0.1.0-staging-friends-144.apk",
+    "kind": "debug (internal; STAGING – synthetic test accounts only; not for distribution)",
+    "config": "debug+backend=staging+dbenc=off; VITE_SOCIAL=true (לומדים יחד, friends, cheers), VITE_AUTH_PASSWORD=true (test accounts); no Google/Apple (not configured in the project)",
+    "server": "https://xietijnljqrucdirwfxb.supabase.co (mitzvotplus-staging) – migrations up to 20261129000001_friends_and_cheers",
+    "versionCode": 144,
+    "commit": "60dd00d8c573",
+    "embedded": "commit 60dd00d8c573…, source fingerprint b15e7d0c4438, dirty=false",
+    "sha256": "34140853fdd0d48a11a8d6708e3dde1263961c409129a74d13efd57b5f2abc31",
+    "sizeBytes": 15278817,
+    "nativePlugins": "adds @capacitor/haptics 8.0.2 (the vibration of the cheers moment)",
+    "publicKeyOnly": "the publishable key (public by design); no secret key, no service role (checked)"
+  },
+  "signingCertSha256": "57f7d8c4c84a8ddf25092495e5968a2b64778b5dc87c25aaad58c264fb026dd3 – the same debug key as every APK sent in this project (an update over 143 keeps the data); CI-built APKs use another key",
+  "pageSize16k": "OK (zipalign -P 16)"
+}
