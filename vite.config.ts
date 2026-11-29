@@ -21,13 +21,32 @@ function cspPlugin(csp: string): Plugin {
   };
 }
 
+/**
+ * A sound that only a social build plays (the "שכוייח" recording) is still emitted by Vite when its
+ * module is dropped from a production build. Audio no chunk refers to is removed from the bundle.
+ */
+function dropUnusedAudio(): Plugin {
+  return {
+    name: 'mitzvot-drop-unused-audio',
+    apply: 'build',
+    generateBundle(_, bundle) {
+      const code = Object.values(bundle)
+        .map((f) => (f.type === 'chunk' ? f.code : typeof f.source === 'string' ? f.source : ''))
+        .join('\n');
+      for (const [name, f] of Object.entries(bundle)) {
+        if (f.type === 'asset' && /\.(mp3|m4a|ogg|wav)$/.test(name) && !code.includes(name.split('/').pop()!)) delete bundle[name];
+      }
+    },
+  };
+}
+
 export default defineConfig(({ command, mode }) => ({
   // Version, commit (only when known), build time and source fingerprint – shown under
   // "אודות האפליקציה" so it is clear which code a preview (e.g. AI Studio) runs.
   define: {
     __BUILD_INFO__: JSON.stringify({ ...buildInfo(), kind: command === 'serve' ? 'dev-server' : 'build' }),
   },
-  plugins: [react(), tailwindcss(), cspPlugin(cspFor({ ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env }))],
+  plugins: [react(), tailwindcss(), dropUnusedAudio(), cspPlugin(cspFor({ ...loadEnv(mode, process.cwd(), 'VITE_'), ...process.env }))],
   server: {
     host: '0.0.0.0',
     port: 3000,

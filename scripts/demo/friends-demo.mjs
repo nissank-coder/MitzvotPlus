@@ -70,11 +70,21 @@ for (let i = 0; i < 80; i += 1) {
 
 const steps = [];
 const failures = [];
-const browser = await chromium.launch({ proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined });
+// As in the app's Android WebView (Capacitor allows media without a tap), so the "שכוייח" sound can play.
+const browser = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'], proxy: process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } : undefined });
+const sounds = [];
 const mk = async (name) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, ignoreHTTPSErrors: true, timezoneId: 'Asia/Jerusalem', locale: 'he-IL', permissions: ['clipboard-read', 'clipboard-write'], recordVideo: { dir: path.join(OUT, `raw-${name}`), size: { width: 390, height: 844 } } });
   const p = await ctx.newPage();
   p.setDefaultTimeout(20000);
+  p.on('response', (r) => /cheer-[^/]*\.mp3$/.test(r.url()) && sounds.push({ who: name, status: r.status() }));
+  await p.exposeFunction('__soundPlayed', (src) => sounds.push({ who: name, played: String(src).split('/').pop() }));
+  await p.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      return play.call(this).then((v) => (window.__soundPlayed?.(this.currentSrc || this.src), v));
+    };
+  });
   await p.goto(APP);
   return { ctx, p, name };
 };
@@ -230,6 +240,14 @@ try {
     await A.p.locator('[data-testid="cheers-celebration"]').waitFor({ timeout: 60000 });
     await pause(1200);
   }, async () => (await text(A, '[data-testid="cheers-word"]')).includes('שכוייח') && /שכוייח מבתיה על הלכה יומית/.test(await text(A, '[data-testid="cheers-line"]')));
+  await step('…and the recorded "שכוייח" plays (loaded and started; not on Shabbat or Yom Tov)', async () => {
+    await pause(300);
+  }, async () => {
+    // Media is fetched in ranges (206) or whole (200); then play() must have started.
+    const ok = sounds.some((x) => x.who === 'a' && [200, 206].includes(x.status)) && sounds.some((x) => x.who === 'a' && /^cheer-.*\.mp3$/.test(x.played ?? ''));
+    if (!ok) console.log('sounds seen:', JSON.stringify(sounds));
+    return ok;
+  });
 
   await step('"תודה" – and the learning shows the cheer it received, prominently', async () => {
     await A.p.click('[data-testid="cheers-thanks"]');
