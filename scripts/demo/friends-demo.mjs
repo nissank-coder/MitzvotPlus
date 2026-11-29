@@ -242,7 +242,12 @@ try {
   }, async () => (await text(A, '[data-testid="cheers-word"]')).includes('שכוייח') && /שכוייח מבתיה על הלכה יומית/.test(await text(A, '[data-testid="cheers-line"]')));
   await step('…and the recorded "שכוייח" plays (loaded and started; not on Shabbat or Yom Tov)', async () => {
     await pause(300);
-  }, async () => sounds.some((x) => x.who === 'a' && x.status === 200) && sounds.some((x) => x.who === 'a' && /^cheer-.*\.mp3$/.test(x.played ?? '')));
+  }, async () => {
+    // Media is fetched in ranges (206) or whole (200); then play() must have started.
+    const ok = sounds.some((x) => x.who === 'a' && [200, 206].includes(x.status)) && sounds.some((x) => x.who === 'a' && /^cheer-.*\.mp3$/.test(x.played ?? ''));
+    if (!ok) console.log('sounds seen:', JSON.stringify(sounds));
+    return ok;
+  });
 
   await step('"תודה" – and the learning shows the cheer it received, prominently', async () => {
     await A.p.click('[data-testid="cheers-thanks"]');
