@@ -3,6 +3,7 @@ import { accountApi } from '../backend/account';
 import { supabaseClient } from '../backend/supabase';
 import { CheerItem, cheerWord, learningTitle, togetherApi } from '../backend/together';
 import { useAppStore } from '../store/AppStore';
+import cheerSound from '../assets/sounds/cheer.mp3';
 import { AppIcon } from './AppIcon';
 import { Button } from './ds';
 
@@ -10,12 +11,16 @@ import { Button } from './ds';
  * "שכוייח!" – the moment a friend's יישר כוח reaches the user (owner's request, 28.11.2026): when the
  * app is opened or comes back to the front, new cheers are fetched once and celebrated big – the word
  * in the user's own tradition (nusach Ashkenaz: "שכוייח", otherwise "יישר כוח"), who gave it and for
- * what, confetti and a short vibration. A recorded sound plays only if it was added to the app
- * (public/sounds/cheer.mp3), only while the user's sound setting is on, and never on Shabbat or Yom
- * Tov. "תודה" marks them seen on the server, so they are not celebrated again on another phone.
+ * what, confetti and a short vibration. The sound is the owner's own recording of "שכוייח"
+ * (29.11.2026; src/assets/sounds/cheer.mp3, 1.5 s, trimmed and levelled). It plays with the word it
+ * says – for nusach Ashkenaz; "יישר כוח" stays silent until it has its own recording – only while the
+ * user's sound setting is on, and never on Shabbat or Yom Tov. "תודה" marks them seen on the server,
+ * so they are not celebrated again on another phone.
  * Push notifications for a closed app come later (Firebase); this covers the open app.
  */
 const POLL_MS = 45_000;
+/** A recording per word: the voice says what the screen says. */
+const SOUND_FOR: Record<string, string | undefined> = { שכוייח: import.meta.env.VITE_CHEER_SOUND || cheerSound };
 const SOUND_KEY = 'mitzvot_cheer_sound';
 export const cheerSoundOn = () => {
   try {
@@ -109,10 +114,11 @@ export default function CheersCelebration() {
         navigator.vibrate?.([30, 60, 90]);
       }
     })();
-    if (soundOn && !rest) {
-      const audio = new Audio(import.meta.env.VITE_CHEER_SOUND || '/sounds/cheer.mp3');
+    const sound = SOUND_FOR[word];
+    if (sound && soundOn && !rest) {
+      const audio = new Audio(sound);
       audio.volume = 0.9;
-      void audio.play().catch(() => undefined); // no recording added yet, or the browser refused: silence
+      void audio.play().catch(() => undefined); // the browser refused to play: silence, the moment stays
     }
   }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -184,17 +190,20 @@ export default function CheersCelebration() {
         <Button onClick={close} variant="lime" className="w-full mt-2" data-testid="cheers-thanks">
           תודה!
         </Button>
-        <button
-          type="button"
-          className="min-h-[40px] text-[13px] text-on-brand-muted underline underline-offset-4"
-          onClick={() => {
-            setCheerSound(!soundOn);
-            setSoundOn(!soundOn);
-          }}
-        >
-          {soundOn ? 'צליל: פועל · לכיבוי' : 'צליל: כבוי · להפעלה'}
-          {rest ? ' (בשבת ובחג – בלי צליל)' : ''}
-        </button>
+        {SOUND_FOR[word] ? (
+          <button
+            type="button"
+            className="min-h-[44px] text-[13px] text-on-brand-muted underline underline-offset-4"
+            onClick={() => {
+              setCheerSound(!soundOn);
+              setSoundOn(!soundOn);
+            }}
+            data-testid="cheers-sound"
+          >
+            {soundOn ? 'צליל: פועל · לכיבוי' : 'צליל: כבוי · להפעלה'}
+            {rest ? ' (בשבת ובחג – בלי צליל)' : ''}
+          </button>
+        ) : null}
       </div>
     </div>
   );

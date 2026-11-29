@@ -55,4 +55,10 @@ if (problems.length) {
   console.error('Release check FAILED:\n- ' + problems.join('\n- '));
   process.exit(1);
 }
+// The "שכוייח" recording belongs to the social (staging) builds only.
+const sounds = files.filter((f) => /cheer[^/]*\.(mp3|m4a)$/.test(f));
+if (sounds.length) {
+  console.error(`Release check failed: social-only sound in a production build: ${sounds.join(', ')}`);
+  process.exit(1);
+}
 console.log(`Release check passed (${files.length} files scanned).`);
