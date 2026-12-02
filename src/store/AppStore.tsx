@@ -315,8 +315,8 @@ export function AppStoreProvider({ children }: PropsWithChildren): React.ReactEl
     setCelebration({
       id: at,
       kind: 'award',
-      title: `עלית לדרגה ${now} – ${derived.level.name}!`,
-      detail: derived.level.isMax ? 'הדרגה הגבוהה ביותר' : `עוד ${derived.level.toNext.toLocaleString('he-IL')} נקודות לדרגה הבאה`,
+      title: `עלית לרמת התמדה ${now}!`,
+      detail: derived.level.isMax ? 'השלמת את כל הרמות. אפשר להמשיך עם אתגר או יעד אישי' : `עוד ${derived.level.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`,
     });
   }, [hydrated, space, derived.level]);
 

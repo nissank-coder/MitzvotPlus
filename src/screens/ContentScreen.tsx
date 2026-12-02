@@ -24,7 +24,7 @@ export function ContentScreen({ onOpenFeature, onOpenProfile }: { onOpenFeature:
     { key: 'holidays', title: 'חגים ומועדים', subtitle: nextHoliday ?? 'הלכות ומצוות לכל מועד', icon: 'calendar', color: colors.green, background: colors.greenSoft },
     { key: 'torah', title: 'דבר תורה', subtitle: 'מחשבה קצרה ליום', icon: 'book', color: colors.purple, background: colors.purpleSoft },
     { key: 'speech', title: 'שמירת הלשון', subtitle: 'טיימר ושיא אישי', icon: 'chat', color: colors.coral, background: colors.coralSoft },
-    { key: 'goals', title: 'התקדמות ויעדים', subtitle: `דרגה ${derived.level.level} – ${derived.level.name}`, icon: 'target', color: colors.primary, background: colors.blueSoft },
+    { key: 'goals', title: 'התקדמות ויעדים', subtitle: `רמת התמדה ${derived.level.level}`, icon: 'target', color: colors.primary, background: colors.blueSoft },
   ];
 
   return (

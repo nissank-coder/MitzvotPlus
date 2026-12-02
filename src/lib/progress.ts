@@ -82,6 +82,11 @@ export type LevelInfo = {
   /** 0–1 progress inside the current level. */
   progress: number;
   isMax: boolean;
+  /** All points so far. */
+  total: number;
+  /** Points inside the current level, and the size of the level (0 at the top level). */
+  inLevel: number;
+  span: number;
 };
 
 export function levelInfo(points: number): LevelInfo {
@@ -92,13 +97,16 @@ export function levelInfo(points: number): LevelInfo {
   });
   const current = LEVELS[index] ?? LEVELS[0]!;
   const next = LEVELS[index + 1];
-  if (!next) return { level: current.level, name: current.name, toNext: 0, progress: 1, isMax: true };
+  if (!next) return { level: current.level, name: current.name, toNext: 0, progress: 1, isMax: true, total: safe, inLevel: safe - current.min, span: 0 };
   return {
     level: current.level,
     name: current.name,
     toNext: next.min - safe,
     progress: (safe - current.min) / (next.min - current.min),
     isMax: false,
+    total: safe,
+    inLevel: safe - current.min,
+    span: next.min - current.min,
   };
 }
 

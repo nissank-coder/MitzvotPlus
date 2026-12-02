@@ -30,6 +30,7 @@ import { cityById } from '../data/locations';
 import { cityDateKey } from '../lib/jewishCalendar';
 import { shareText } from '../native/shareSpeech';
 import { useAppStore } from '../store/AppStore';
+import type { TogetherTarget } from '../types';
 import { ds } from '../theme';
 
 /**
@@ -46,7 +47,7 @@ import { ds } from '../theme';
  *  - Without a network the last confirmed state is shown (cached on the device), never "no challenge".
  *  - Reading never records: "ללימוד היום" opens the learning screen, where only "למדתי" records.
  */
-type Props = { onBack: () => void; onOpenProfile: () => void; onOpenLearning: () => void };
+type Props = { onBack: () => void; onOpenProfile: () => void; onOpenLearning: () => void; target?: TogetherTarget };
 type Tab = 'challenges' | 'friends';
 type View =
   | { kind: 'hub' }
@@ -96,14 +97,16 @@ export function outcomeText(result: { outcome: string } | null, mine: number, pa
   return 'האתגר הסתיים';
 }
 
-export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning }: Props) {
+export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, target = { kind: 'hub' } }: Props) {
   const { state, space, runSync } = useAppStore();
   const word = cheerWord(state.profile.nusach);
   const tz = cityById(state.profile.cityId).tzid;
   const todayKey = cityDateKey(new Date(), tz);
   const [boot, setBoot] = useState<Boot>({ state: 'loading' });
-  const [view, setView] = useState<View>({ kind: 'hub' });
-  const [tab, setTab] = useState<Tab>('challenges');
+  // Opened from the home card: straight to its item; "back" from that item returns to where it came from.
+  const [view, setView] = useState<View>(target.kind === 'challenge' ? { kind: 'challenge', id: target.id } : { kind: 'hub' });
+  const [tab, setTab] = useState<Tab>(target.kind === 'hub' && target.tab ? target.tab : 'challenges');
+  const entry = useRef<View | null>(target.kind === 'challenge' ? { kind: 'challenge', id: target.id } : null);
   const [mine, setMine] = useState<Mine | null>(null);
   const [friends, setFriends] = useState<Friends | null>(null);
   const [blocks, setBlocks] = useState<Blocked[]>([]);
@@ -238,6 +241,20 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning }
       await loadFriends();
     });
   }, [consented, ready, run, sync, loadMine, loadFriends]);
+  // Opened on an invitation from the home card: its details, or – if it is no longer valid – the hub with a word why.
+  const invitationDone = useRef(false);
+  useEffect(() => {
+    if (!consented || !ready || target.kind !== 'invitation' || invitationDone.current) return;
+    invitationDone.current = true;
+    void run(async () => {
+      const pv = await ready.together.preview(target.code);
+      if (pv.state === 'ok' && pv.kind === 'challenge') {
+        const v: View = { kind: 'preview', code: target.code, preview: pv };
+        entry.current = v;
+        setView(v);
+      } else setNotice('ההזמנה הזו כבר לא בתוקף. אלה האתגרים שלך:');
+    });
+  }, [consented, ready, target, run]);
   // Back online: read again.
   useEffect(() => {
     const again = () => {
@@ -286,7 +303,8 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning }
     void loadMine().catch(() => undefined);
     void loadFriends().catch(() => undefined);
   };
-  const header = (subtitle?: string) => <ScreenHeader title="לומדים יחד" subtitle={subtitle ?? 'אתגר לימוד פרטי עם חבר'} onBack={view.kind === 'hub' ? onBack : toHub} />;
+  const atEntry = entry.current !== null && entry.current.kind === view.kind && JSON.stringify(entry.current) === JSON.stringify(view);
+  const header = (subtitle?: string) => <ScreenHeader title="לומדים יחד" subtitle={subtitle ?? 'אתגר לימוד פרטי עם חבר'} onBack={view.kind === 'hub' || atEntry ? onBack : toHub} />;
   const feedback = (
     <>
       {offline ? (
@@ -349,7 +367,15 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning }
   if (view.kind === 'challenge') {
     const p = progress;
     if (!p) return page(<p className="text-ink-muted">{offline ? 'אין עדיין מצב שמור לאתגר הזה במכשיר.' : 'טוען את ההתקדמות…'}</p>);
-    if (p.state === 'unavailable') return page(<p className="text-ink">האתגר הזה כבר לא זמין לך.</p>);
+    if (p.state === 'unavailable')
+      return page(
+        <Surface className="p-5 flex flex-col gap-3">
+          <p className="text-ink">האתגר הזה כבר לא זמין לך.</p>
+          <Button variant="secondary" className="self-start" onClick={() => ((entry.current = null), toHub())}>
+            לכל האתגרים
+          </Button>
+        </Surface>,
+      );
     const me = p.members.find((m) => m.isMe)!;
     const partner = p.members.find((m) => !m.isMe);
     const local = localLearningDays(state.logs, p.startDate, p.endDate, p.today);

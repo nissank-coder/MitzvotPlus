@@ -17,7 +17,7 @@ import { OnboardingScreen } from './screens/OnboardingScreen';
 import { PrayersScreen } from './screens/PrayersScreen';
 import { ProfileScreen } from './screens/ProfileScreen';
 import { TorahScreen } from './screens/TorahScreen';
-import { FeatureKey, TabKey } from './types';
+import { FeatureKey, TabKey, TogetherTarget } from './types';
 import { useNativeShell } from './native/useNativeShell';
 
 // Loaded on demand: the learning schedules are the largest data in the bundle.
@@ -30,6 +30,7 @@ const CommunityScreen = COMMUNITY_ENABLED
 const TogetherScreen = SOCIAL_ENABLED ? lazy(() => import('./screens/TogetherScreen')) : null;
 const TogetherAutoSync = SOCIAL_ENABLED ? lazy(() => import('./components/TogetherAutoSync')) : null;
 const CheersCelebration = SOCIAL_ENABLED ? lazy(() => import('./components/CheersCelebration')) : null;
+const TogetherHomeCard = SOCIAL_ENABLED ? lazy(() => import('./components/TogetherHomeCard')) : null;
 // Prayer and Tehillim texts are large; they load only when opened.
 const SiddurScreen = lazy(() => import('./screens/SiddurScreen').then((m) => ({ default: m.SiddurScreen })));
 const TehillimScreen = lazy(() => import('./screens/TehillimScreen').then((m) => ({ default: m.TehillimScreen })));
@@ -162,7 +163,7 @@ function MitzvotApp() {
         if (!TogetherScreen) break;
         return (
           <Suspense fallback={lazyFallback}>
-            <TogetherScreen {...common} onOpenLearning={() => openFeature('learning')} />
+            <TogetherScreen {...common} target={togetherTargetOf(featureParam)} onOpenLearning={() => openFeature('learning')} />
           </Suspense>
         );
       case 'holidays':
@@ -197,6 +198,15 @@ function MitzvotApp() {
             onOpenProgress={() => selectTab('progress')}
             onOpenTracks={() => selectTab('tracks')}
             onQuickAdd={() => setQuickAddVisible(true)}
+            socialCard={
+              TogetherHomeCard ? (
+                <Suspense fallback={null}>
+                  <TogetherHomeCard
+                    onOpen={(t) => openFeature('together', JSON.stringify(t))}
+                  />
+                </Suspense>
+              ) : null
+            }
           />
         );
     }
@@ -257,4 +267,14 @@ export default function App() {
       <MitzvotApp />
     </AppStoreProvider>
   );
+}
+
+/** The item "לומדים יחד" opens with (from the home card); anything else opens its main screen. */
+function togetherTargetOf(param: string | undefined): TogetherTarget {
+  try {
+    const t = param ? (JSON.parse(param) as TogetherTarget) : null;
+    return t && (t.kind === 'challenge' || t.kind === 'invitation' || t.kind === 'hub') ? t : { kind: 'hub' };
+  } catch {
+    return { kind: 'hub' };
+  }
 }

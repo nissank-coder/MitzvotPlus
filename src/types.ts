@@ -222,3 +222,9 @@ export type AppState = {
   /** Shabbat / Yom Tov days already filled in after the fact. */
   backfilledRestDays: string[];
 };
+
+/** Where "לומדים יחד" opens (review 02.12: a card on the home screen opens exactly its item). */
+export type TogetherTarget =
+  | { kind: 'hub'; tab?: 'challenges' | 'friends' }
+  | { kind: 'challenge'; id: string }
+  | { kind: 'invitation'; code: string };

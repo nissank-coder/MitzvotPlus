@@ -1,3 +1,4 @@
+import { LevelBar } from '../components/LevelBar';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
 import { Card } from '../components/Card';
@@ -174,9 +175,17 @@ export function ProgressScreen() {
         <p className="text-[11px] text-ink-muted">ההישגים מודדים התמדה, לא את ערכו של אדם. הישגים פרטיים לא משותפים.</p>
       </Card>
 
-      {/* Stage */}
+      {/* The level – the same calculation and bar as on the home screen (review 02.12, §4) */}
       <Card className="p-4 flex flex-col gap-2">
-        <SectionHeader title="שלב במסע" icon="target" />
+        <LevelBar level={derived.level} detailed />
+        <p className="text-[12px] leading-5 text-ink-muted">
+          נקודות נצברות מפעולות שרושמים. פתיחת האפליקציה, קריאה או הצטרפות לאתגר לא מזכות בנקודות. ביטול רישום מוריד את הנקודות שלו.
+        </p>
+      </Card>
+
+      {/* Stage – a different measure: days on which the daily goal was met */}
+      <Card className="p-4 flex flex-col gap-2">
+        <SectionHeader title="שלב במסע · ימי יעד" icon="target" />
         <span className="text-[17px] font-black text-ink">
           שלב {derived.stage.index}: {derived.stage.name}
         </span>

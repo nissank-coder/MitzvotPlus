@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
+import { LevelBar } from '../components/LevelBar';
 import { BackfillSheet } from '../components/BackfillSheet';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { needsMinyanChoice, useRecordFlow } from '../components/RecordFlow';
@@ -23,6 +24,8 @@ type Props = {
   onOpenProgress: () => void;
   onOpenTracks: () => void;
   onQuickAdd: () => void;
+  /** "לומדים יחד" (social builds only; the card's code is loaded by App, never in a production build). */
+  socialCard?: React.ReactNode;
 };
 
 /**
@@ -36,7 +39,7 @@ type Props = {
  * is never recorded without the minyan choice. The next-step button ignores a second tap for a
  * moment, so a double tap cannot record the habit that moves into its place.
  */
-export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpenTracks, onQuickAdd }: Props) {
+export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpenTracks, onQuickAdd, socialCard }: Props) {
   const { state, derived, calendar, addAction, removeLog } = useAppStore();
   const { record, choose } = useRecordFlow();
   const [backfillOpen, setBackfillOpen] = useState(false);
@@ -121,17 +124,6 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
             {calendar.day.hebrewDate}
             {calendar.day.parsha ? ` · ${calendar.day.parsha}` : ''}
           </span>
-          {/* The level, visible on the first screen (owner's request, 28.11.2026); tap for the details. */}
-          <button
-            type="button"
-            onClick={onOpenProgress}
-            className="self-start mt-1 inline-flex flex-row items-center gap-1.5 rounded-full bg-brand-soft text-brand px-3 min-h-[44px] -my-1.5 text-[13px] font-extrabold"
-            aria-label={`דרגה ${derived.level.level} – ${derived.level.name}. להתקדמות`}
-            data-testid="home-level"
-          >
-            <AppIcon name="star" size={14} color={ds.brand} strokeWidth={2.4} />
-            דרגה <Num>{derived.level.level}</Num> · {derived.level.name}
-          </button>
         </div>
         <button
           type="button"
@@ -142,6 +134,8 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
           {state.userName.slice(0, 1)}
         </button>
       </header>
+      {/* 1b. Personal progress – one level, its bar and the distance to the next (review 02.12, §3–4) */}
+      <LevelBar level={derived.level} onOpen={onOpenProgress} />
 
       {pending.length > 0 ? (
         <button type="button" onClick={() => setBackfillOpen(true)} className="w-full rounded-[var(--radius-card)] bg-ink text-white px-4 py-3 flex flex-row items-center gap-3 text-right">
@@ -228,6 +222,9 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
           </div>
         </Surface>
       )}
+
+      {/* 2b. Learning together – the leading item with a friend, before the long lists (review 02.12, §3) */}
+      {socialCard}
 
       {/* 3. Direct access, on the first screen: blessings, learning / Dvar Torah, the speech guard */}
       <section aria-label="גישה מהירה" className="flex flex-col gap-2.5">
