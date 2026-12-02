@@ -143,7 +143,14 @@ export function togetherApi(sb: SupabaseClient) {
     /** A retry must reuse the same requestId: one kudos per request, once per entry per friend. */
     kudos: (eventId: string, requestId: string) => rpc<KudosResult>('give_learning_kudos', { p_event: eventId, p_request: requestId }),
     cheers: (unseenOnly = true) => rpc<CheerItem[]>('my_cheers', { p_unseen_only: unseenOnly }),
-    markCheersSeen: () => rpc<number>('mark_cheers_seen'),
+    /** Only the cheers that were shown (review R2): one that arrived meanwhile is celebrated next. */
+    markCheersSeen: (ids: string[]) => rpc<number>('mark_cheers_seen', { p_ids: ids }),
+    /**
+     * Display name, backup and sharing in one server transaction, with "only from now" (review R1):
+     * no sync can upload the earlier history between the consent and the floor.
+     */
+    enableSocialBackup: (name: string, fromNow: boolean) =>
+      rpc<{ floorSet: boolean; historyOnServer: boolean }>('enable_social_backup', { p_display_name: name.trim().slice(0, 30), p_from_now: fromNow }),
     /** Backup "only from now" when it is turned on for the challenge (no earlier history uploaded). */
     backupFromNow: () => rpc<unknown>('backup_from_now'),
     async displayName(): Promise<string> {

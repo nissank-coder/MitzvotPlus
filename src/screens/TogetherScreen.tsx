@@ -1017,9 +1017,8 @@ function ConsentView({ boot, busy, run, onDone, onBack }: { boot: Extract<Boot, 
         disabled={busy || name.trim().length === 0}
         onClick={() =>
           void run(async () => {
-            await boot.together.setDisplayName(name);
-            await boot.api.setConsent({ cloudBackup: true, social: true });
-            if (backupOff && !history) await boot.together.backupFromNow();
+            // One server transaction (review R1): name, backup, sharing and "only from now".
+            await boot.together.enableSocialBackup(name, backupOff && !history);
             onDone({ ...boot, consent: { cloudBackup: true, social: true }, name: name.trim() });
           })
         }

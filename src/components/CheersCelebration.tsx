@@ -139,11 +139,12 @@ export default function CheersCelebration() {
 
   if (!items) return null;
   const close = () => {
-    for (const i of items) shownIds.current.add(i.id);
+    const shown = items;
+    for (const i of shown) shownIds.current.add(i.id);
     setItems(null);
     void (async () => {
       try {
-        await togetherApi(await supabaseClient()).markCheersSeen();
+        await togetherApi(await supabaseClient()).markCheersSeen(shown.map((i) => i.id));
       } catch {
         /* offline: shown here already; the server marks them on the next "תודה" */
       }

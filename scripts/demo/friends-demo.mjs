@@ -39,7 +39,8 @@ for (const who of ['a', 'b']) {
   await sb.rpc('unblock_user', { p_user: other });
   await sb.rpc('remove_friend', { p_user: other });
   await sb.rpc('set_share_learning', { p_share: false });
-  await sb.rpc('mark_cheers_seen');
+  const unseen = (await sb.rpc('my_cheers', { p_unseen_only: true })).data ?? [];
+  await sb.rpc('mark_cheers_seen', { p_ids: unseen.map((c) => c.id) });
   await sb.rpc('set_consent', { p_cloud_backup: false, p_social: false, p_delete_cloud_data: false });
 }
 

@@ -235,7 +235,8 @@ export async function startGateway({ databaseUrl, port = 0, accessTtlSeconds = 3
             )).rows[0];
             if (!meta) throw Object.assign(new Error(`Could not find the function public.${fn}`), { code: 'PGRST202' });
             const args = Object.entries(body ?? {});
-            const params = args.map(([, v]) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v));
+            // As PostgREST: a JSON array of strings is a text[] argument (node-postgres sends JS arrays as arrays); other objects are jsonb.
+            const params = args.map(([, v]) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? v : v !== null && typeof v === 'object' ? JSON.stringify(v) : v));
             const list = args.map(([k], i) => {
               const at = (meta.names ?? []).indexOf(k);
               if (at < 0) throw Object.assign(new Error(`unknown argument ${k}`), { code: 'PGRST202' });

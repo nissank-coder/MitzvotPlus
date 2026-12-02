@@ -160,10 +160,8 @@ class Phone {
     });
   }
   async optIn(name: string) {
-    await this.together.setDisplayName(name);
     const before = await this.api.consent();
-    await this.api.setConsent({ cloudBackup: true, social: true });
-    if (!before.cloudBackup) await this.together.backupFromNow();
+    await this.together.enableSocialBackup(name, !before.cloudBackup);
   }
 }
 
@@ -319,7 +317,7 @@ describe(`learning together – two people (${STAGING ? 'HOSTED Supabase staging
   it('14. the cheers inbox: A gets the new יישר כוח once; then a challenge invitation inside the app, no code typed', async () => {
     const inbox = await A.together.cheers(true);
     expect(step('A has a new יישר כוח from B on הלכה יומית', inbox.some((c) => c.kind === 'learning' && c.from === 'בתיה (בדיקה)' && c.track === 'dailyHalacha'), inbox)).toBe(true);
-    await A.together.markCheersSeen();
+    await A.together.markCheersSeen(inbox.map((c) => c.id));
     expect(step('after "תודה" it is not celebrated again', (await A.together.cheers(true)).length === 0)).toBe(true);
     const inv = await A.together.inviteFriend(B.userId, tz);
     const waiting = (await B.together.mine()).invitations.find((i) => i.code === inv.code);
