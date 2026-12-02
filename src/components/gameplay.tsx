@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { AchievementView, ChallengeView } from '../lib/challenges';
-import { HABIT_DOMAINS, HabitDomain, HABITS, habitById, habitSelectionOn } from '../lib/habits';
+import { HABIT_DOMAINS, HabitDomain, HABITS, habitById, habitSelectionOn, recordPlan } from '../lib/habits';
 import { useAppStore } from '../store/AppStore';
 import { colors } from '../theme';
-import { Gender, HabitSelection } from '../types';
+import { FeatureKey, Gender, HabitSelection } from '../types';
 import { AppIcon } from './AppIcon';
 import { ModalLayer } from './Modal';
 
@@ -222,8 +222,8 @@ export function AchievementBadge({ view }: { view: AchievementView }) {
  * motion; nothing waits for it. An entry can be undone right here ("ביטול") – the same removal as
  * in the day's list (an entry already sent becomes a deletion, never an edit).
  */
-export function CelebrationToast() {
-  const { celebration, dismissCelebration, removeLog } = useAppStore();
+export function CelebrationToast({ onNext }: { onNext?: (feature: Exclude<FeatureKey, null> | null) => void } = {}) {
+  const { celebration, dismissCelebration, removeLog, derived } = useAppStore();
   // One timer per toast (its id): an achievement joining the toast, or any re-render of the app,
   // does not start it over (round 13, U4).
   const id = celebration?.id;
@@ -235,6 +235,10 @@ export function CelebrationToast() {
   }, [id, kind, dismissCelebration]);
   if (!celebration) return null;
   const strong = celebration.kind !== 'saved';
+  // One follow-up for a celebration (design v2.1): the next habit still open today. Opening it never records.
+  const open = strong && onNext ? derived.habitsToday.find((h) => !h.done) : undefined;
+  const plan = open ? recordPlan(open.sel.id) : null;
+  const lines = celebration.lines?.filter(Boolean) ?? [];
   return (
     <div className="fixed inset-x-0 bottom-[96px] z-40 flex justify-center px-4 pointer-events-none">
       <div
@@ -251,6 +255,29 @@ export function CelebrationToast() {
         <span className="flex-1 min-w-0 flex flex-col">
           <span className="text-[14px] font-extrabold leading-snug line-clamp-2">{celebration.title}</span>
           {celebration.detail ? <span className="text-[12px] text-on-brand-muted">{celebration.detail}</span> : null}
+          {lines.length ? (
+            <ul className="mt-1 flex flex-col gap-0.5" data-testid="celebration-lines">
+              {lines.map((l) => (
+                <li key={l} className="text-[13px] font-bold flex flex-row items-center gap-1.5">
+                  <AppIcon name="check" size={13} color={strong ? '#C9F04D' : '#FFFFFF'} strokeWidth={3} />
+                  {l}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {open ? (
+            <button
+              type="button"
+              onClick={() => {
+                dismissCelebration();
+                onNext!(plan?.kind === 'open' ? plan.feature : null);
+              }}
+              className="self-start mt-1 min-h-[36px] px-3 rounded-full bg-white/15 text-[13px] font-extrabold"
+              data-testid="celebration-next"
+            >
+              הבא: {open.title}
+            </button>
+          ) : null}
         </span>
         {celebration.logIds && celebration.logIds.length > 0 ? (
           <button

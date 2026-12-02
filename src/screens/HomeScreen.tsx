@@ -25,7 +25,7 @@ import { ds } from '../theme';
 import { FeatureKey } from '../types';
 
 type Props = {
-  onOpenFeature: (feature: Exclude<FeatureKey, null>) => void;
+  onOpenFeature: (feature: Exclude<FeatureKey, null>, param?: string) => void;
   onOpenProfile: () => void;
   onOpenProgress: () => void;
   onOpenTracks: () => void;
@@ -88,7 +88,8 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
     const plan = recordPlan(id);
     const def = habitById(id);
     if (!plan || !def) return;
-    if (plan.kind === 'open') onOpenFeature(plan.feature);
+    // "לקריאה" only opens – today's portion straight away; the reader records only on "קראתי".
+    if (plan.kind === 'open') onOpenFeature(plan.feature, plan.feature === 'tehillim' ? 'today' : undefined);
     else if (plan.kind === 'choose') choose(def.title, plan.actions);
     else record(plan.action);
   };
@@ -447,7 +448,7 @@ const TODAY_ROWS = 5;
 function actionLabel(habitId: string, needed: number): { text: string; plus: boolean } {
   const plan = recordPlan(habitId);
   if (plan?.kind === 'choose' || (plan?.kind === 'log' && needsMinyanChoice(plan.action))) return { text: 'רישום תפילה', plus: needed > 1 };
-  if (plan?.kind === 'open') return { text: 'פתיחה', plus: false };
+  if (plan?.kind === 'open') return { text: plan.feature === 'tehillim' ? 'לקריאה' : 'ללימוד', plus: false };
   if (needed > 1) return { text: plan?.kind === 'log' && plan.action === 'blessing' ? 'עוד ברכה' : 'עוד אחת', plus: true };
   return { text: 'רשמתי', plus: false };
 }

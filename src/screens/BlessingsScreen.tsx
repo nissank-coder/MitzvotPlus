@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ModalLayer } from '../components/Modal';
 import { Button, Num, Ring, ScreenHeader, SectionTitle, Surface } from '../components/ds';
 import { UnsavedMark } from '../components/SaveStatusBanner';
 import { blessingCategoryMeta } from '../data';
@@ -49,6 +50,10 @@ export function BlessingsScreen({ onBack }: Props) {
   const [limit, setLimit] = useState(FIRST_PAGE);
   useEffect(() => setLimit(FIRST_PAGE), [period]);
   const [pendingRemove, setPendingRemove] = useState<{ id: string; title: string } | null>(null);
+  // "תיקון" of an entry's kind (design v2.1): the entry is removed and one of the right kind recorded –
+  // an entry already sent is never edited in place (the same rule as every removal).
+  const [fixing, setFixing] = useState<{ id: string; category: BlessingCategory } | null>(null);
+  const points = derived.todayBlessings.reduce((sum, l) => sum + Math.max(0, l.points), 0) + derived.blessingGoalBonusToday;
   const remaining = Math.max(0, goal - total);
   const latest = derived.todayBlessings[0];
 
@@ -112,6 +117,23 @@ export function BlessingsScreen({ onBack }: Props) {
         </div>
       </Surface>
 
+      {/* Three separate numbers (design v2.1): what was counted, the personal goal, the game points. */}
+      <section aria-label="שלושה מספרים" className="grid grid-cols-3 gap-2" data-testid="blessings-numbers">
+        {(
+          [
+            ['נספרו היום', total, 'ברכות'],
+            ['היעד האישי', goal, 'ברכות ביום'],
+            ['נקודות משחק', points, 'היום, מברכות'],
+          ] as const
+        ).map(([label, value, unit]) => (
+          <Surface key={label} className="p-3 flex flex-col items-center text-center gap-0.5 shadow-none">
+            <span className="text-[12px] font-bold text-ink-muted">{label}</span>
+            <span className="text-[24px] font-extrabold text-ink num leading-tight">{value.toLocaleString('he-IL')}</span>
+            <span className="text-[11px] text-ink-muted">{unit}</span>
+          </Surface>
+        ))}
+      </section>
+
       {/* By kind */}
       <Surface as="section" aria-label="רישום לפי סוג" className="p-4 flex flex-col gap-3">
         <SectionTitle title="רישום לפי סוג" />
@@ -169,6 +191,17 @@ export function BlessingsScreen({ onBack }: Props) {
                   {blessingCategoryMeta[item.category ?? 'other'].title}
                   {item.bundleOf ? <span className="text-[12px] font-bold text-ink-muted"> · מתוך תפילה</span> : null} <UnsavedMark logId={item.id} />
                 </span>
+                {!item.bundleOf ? (
+                  <button
+                    type="button"
+                    onClick={() => setFixing({ id: item.id, category: item.category ?? 'other' })}
+                    aria-label={`תיקון הסוג: ${blessingCategoryMeta[item.category ?? 'other'].title} ${formatTime(item.createdAt)}`}
+                    className="min-h-[44px] px-2 rounded-[12px] text-[13px] font-bold text-brand active:bg-canvas"
+                    data-testid="blessing-fix"
+                  >
+                    תיקון
+                  </button>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => setPendingRemove({ id: item.id, title: item.title })}
@@ -192,6 +225,39 @@ export function BlessingsScreen({ onBack }: Props) {
       <p className="text-[12px] text-ink-muted px-1">
         <Num>{ACTIONS.blessing.points}</Num> נקודות התמדה לברכה, <Num>{BLESSING_GOAL_BONUS}</Num> בהשלמת היעד היומי. הנקודות הן כלי לתיעוד ולהתמדה, לא מדד לערך.
       </p>
+
+      {fixing ? (
+        <ModalLayer
+          label="תיקון סוג הברכה"
+          onClose={() => setFixing(null)}
+          backdropClassName="fixed inset-0 z-50 flex items-end justify-center bg-[rgba(23,35,68,0.45)]"
+          panelClassName="w-full max-w-[480px] rounded-t-[24px] bg-surface p-4 pb-8 flex flex-col gap-3"
+          panelProps={{ 'data-testid': 'blessing-fix-sheet' } as React.HTMLAttributes<HTMLDivElement>}
+        >
+            <h2 className="text-[17px] font-extrabold text-ink">איזו ברכה זו הייתה?</h2>
+            <div className="grid grid-cols-2 gap-2">
+              {(Object.keys(blessingCategoryMeta) as BlessingCategory[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={key === fixing.category}
+                  onClick={() => {
+                    removeLog(fixing.id);
+                    addBlessing(key);
+                    setFixing(null);
+                  }}
+                  className={`min-h-[48px] rounded-[14px] border text-[15px] font-bold ${key === fixing.category ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-surface text-ink'}`}
+                >
+                  {blessingCategoryMeta[key].title}
+                </button>
+              ))}
+            </div>
+            <p className="text-[12px] text-ink-muted">התיקון מסיר את הרישום ורושם ברכה אחת מהסוג הנכון. הספירה לא משתנה.</p>
+            <Button variant="ghost" onClick={() => setFixing(null)}>
+              ביטול
+            </Button>
+        </ModalLayer>
+      ) : null}
 
       <ConfirmDialog
         open={pendingRemove !== null}

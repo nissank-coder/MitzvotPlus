@@ -110,10 +110,10 @@ export default function TogetherHomeCard({ onOpen }: { onOpen: (target: Together
 
   if (phase.state === 'loading') return null;
   const shell = (children: React.ReactNode, others = 0) => (
-    <Surface as="section" aria-label="לומדים יחד" className="p-4 flex flex-col gap-3 shadow-none border border-line" data-testid="home-together">
+    <Surface as="section" aria-label="חברים ואתגרים" className="p-4 flex flex-col gap-3 shadow-none border border-line" data-testid="home-together">
       <div className="flex flex-row items-center gap-2.5">
         <IconBadge name="community" size={36} />
-        <span className="flex-1 text-[15px] font-extrabold text-ink">לומדים יחד</span>
+        <span className="flex-1 text-[15px] font-extrabold text-ink">חברים ואתגרים</span>
         {others > 0 ? (
           <button type="button" onClick={() => onOpen({ kind: 'hub' })} className="min-h-[44px] px-2 text-[13px] font-bold text-brand" data-testid="home-together-all">
             עוד {others} · הכול

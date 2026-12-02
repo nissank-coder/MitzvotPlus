@@ -162,7 +162,7 @@ function MitzvotApp() {
       case 'tehillim':
         return (
           <Suspense fallback={lazyFallback}>
-            <TehillimScreen {...common} />
+            <TehillimScreen {...common} initial={featureParam} />
           </Suspense>
         );
       case 'mitzvot':
@@ -289,7 +289,7 @@ function MitzvotApp() {
       </RecordFlowProvider>
       <BottomNav active={tab} onSelect={selectTab} />
       <QuickAddSheet key={quickAdd?.n ?? 0} visible={quickAddVisible} focus={quickAdd?.focus ?? null} onClose={() => setQuickAddVisible(false)} />
-      <CelebrationToast />
+      <CelebrationToast onNext={(f) => (f ? openFeature(f, f === 'tehillim' ? 'today' : undefined) : selectTab('today'))} />
       {TogetherAutoSync ? (
         <Suspense fallback={null}>
           <TogetherAutoSync />

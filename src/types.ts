@@ -167,6 +167,8 @@ export type AppSettings = {
   readerFontSize?: number;
   /** The private speech counter on the home roller (design v2.1); absent = shown once started. */
   speechOnHome?: boolean;
+  /** "סימנייה" in the Tehillim reader (design v2.1): the portion to continue from. Local only. */
+  tehillimBookmark?: { ranges: Array<{ from: number; to: number; verses?: [number, number] }>; label: string; at: number } | null;
   /** Reminder wording (design v2.1): plain, warm ("צדיק") or short. Lock screen stays generic. */
   reminderStyle?: 'plain' | 'warm' | 'short';
 };

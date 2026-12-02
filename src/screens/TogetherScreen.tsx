@@ -323,7 +323,7 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
     void loadFriends().catch(() => undefined);
   };
   const atEntry = entry.current !== null && entry.current.kind === view.kind && JSON.stringify(entry.current) === JSON.stringify(view);
-  const header = (subtitle?: string) => <ScreenHeader title="לומדים יחד" subtitle={subtitle ?? 'אתגר לימוד פרטי עם חבר'} onBack={view.kind === 'hub' || atEntry ? onBack : toHub} />;
+  const header = (subtitle?: string) => <ScreenHeader title="חברים ואתגרים" subtitle={subtitle ?? 'לימוד ותהילים יחד – עם חבר או בקבוצה'} onBack={view.kind === 'hub' || atEntry ? onBack : toHub} />;
   const feedback = (
     <>
       {offline ? (

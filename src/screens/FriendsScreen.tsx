@@ -33,7 +33,7 @@ export function FriendsScreen({ top, together, leaderboard }: { top: React.React
             value={view}
             options={[
               { value: 'board', label: 'טבלת הצדיקים' },
-              { value: 'together', label: 'לומדים יחד' },
+              { value: 'together', label: 'חברים ואתגרים' },
             ]}
             onChange={(v) => setView(v as 'board' | 'together')}
           />
