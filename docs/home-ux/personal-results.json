@@ -1,0 +1,30 @@
+{
+  "build": "production web build – Chromium 390×844, not a phone",
+  "commit": "d335649cc665fbb62d044c0cbfa8d1d5c1e20089",
+  "passed": [
+    "2,300 points: \"רמת התמדה 3\", \"עוד 1,200 נקודות לרמה הבאה\"",
+    "no second level term, no level name about the person on home",
+    "the bar is the way inside level 3: 800 of 2,000 (accessible label)",
+    "order: personal progress, then the recommended step",
+    "web: no reminder offer (nothing can be delivered)",
+    "the message names the challenge the entry moved: \"זמן לתורה: 1 מתוך 3\"",
+    "the points in the message are the points added to the bar (10: 1200 → 1190)",
+    "undo: the bar is back where it was",
+    "encouragement names the real state: \"זמן לתורה: עוד אחד להשלמת האתגר\"",
+    "at most two short alternatives (1)",
+    "progress screen: same level, total 2,300, 800 of 2,000 on the way to level 4",
+    "top level: \"השלמת את כל הרמות\", never \"עוד 0\"",
+    "at most three suggestions (3)",
+    "a learner who learned this week is offered a learning challenge first",
+    "\"הצעה אחרת\" shows another suggestion first",
+    "no \"בקרוב\" group placeholder offered as a personal option",
+    "topic shown: הרגלים",
+    "topic shown: לימוד",
+    "topic shown: ברכות",
+    "topic shown: עשייה",
+    "topic shown: תהילים",
+    "profile: \"תזכורת יומית – זמין באפליקציה בטלפון\"",
+    "web: no reminder switch that would do nothing"
+  ],
+  "failures": []
+}
