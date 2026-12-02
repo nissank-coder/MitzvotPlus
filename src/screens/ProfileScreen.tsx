@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useState } from 'react';
-import { AppHeader } from '../components/AppHeader';
+import { AvatarFigure } from '../components/Avatar';
+import { ScreenHeader } from '../components/ds';
 import { AppIcon } from '../components/AppIcon';
 import { Card } from '../components/Card';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -20,7 +21,7 @@ const AccountSection = BACKEND_ENABLED ? lazy(() => import('../components/Accoun
 import { colors } from '../theme';
 import { IconName } from '../types';
 
-export function ProfileScreen() {
+export function ProfileScreen({ onBack = () => undefined }: { onBack?: () => void }) {
   const { state, derived, updateSettings, updateGoals, updateProfile, loadDemo, resetAll } = useAppStore();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
@@ -30,23 +31,23 @@ export function ProfileScreen() {
 
   return (
     <div className="flex-1 bg-canvas px-4 pb-8 pt-2">
-      <AppHeader />
+      <ScreenHeader title="האזור האישי" subtitle="פרופיל, הגדרות ופרטיות" onBack={onBack} />
 
       <Card className="p-5 flex flex-col items-center mb-5">
-        <div className="w-[82px] h-[82px] rounded-full bg-brand flex items-center justify-center border-4 border-[#E8F8F4]">
-          <span className="text-white text-[32px] font-black">{state.userName.charAt(0)}</span>
-        </div>
+        <span className="rounded-full border-4 border-brand-soft" data-testid="profile-avatar">
+          <AvatarFigure gender={state.profile.gender} size={82} />
+        </span>
         <h1 className="text-ink text-[24px] font-black mt-3">{state.userName}</h1>
         <p dir="rtl" className="text-ink-muted text-[13px] mt-1">
           חבר במצוות+ מאז {memberYear} · שלב {derived.stage.index}: {derived.stage.name}
         </p>
         <div className="w-full flex flex-row-reverse items-center justify-around mt-5 pt-4 border-t border-line">
           <ProfileStat value={derived.totalPoints.toLocaleString('he-IL')} label="נקודות התמדה" />
-          <div className="w-px h-[34px] bg-[#EAF0F4]" />
+          <div className="w-px h-[34px] bg-[#EEF2F8]" />
           <ProfileStat value={`${derived.activityStreak}`} label="ימי רצף" />
-          <div className="w-px h-[34px] bg-[#EAF0F4]" />
+          <div className="w-px h-[34px] bg-[#EEF2F8]" />
           <ProfileStat value={`${derived.todayCount}`} label="פעולות היום" />
-          <div className="w-px h-[34px] bg-[#EAF0F4]" />
+          <div className="w-px h-[34px] bg-[#EEF2F8]" />
           <ProfileStat value={derived.consistency === null ? "—" : `${derived.consistency}%`} label={derived.consistency === null ? "עקביות: עוד אין בסיס" : "עקביות (30 יום)"} />
         </div>
       </Card>

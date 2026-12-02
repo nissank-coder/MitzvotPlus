@@ -202,19 +202,19 @@ export default function AccountSection() {
     setNotice(serverRevoked ? 'התנתקת.' : 'התנתקת במכשיר הזה. השרת לא היה זמין, והחיבור הישן יפוג מעצמו.');
   };
 
-  if (!api) return <p className="text-[13px] text-[#5C6F82]">טוען חשבון…</p>;
+  if (!api) return <p className="text-[13px] text-[#556079]">טוען חשבון…</p>;
 
   const mismatch = user !== null && space !== spaceOf(user);
   const orphanAccountSpace = user === null && space !== GUEST;
 
   return (
     <div dir="rtl" className="flex flex-col gap-3" data-testid="account-section">
-      <p className="text-[11px] text-[#8A5A00] bg-[#FFF5DB] rounded px-2 py-1 self-start">שרת {BACKEND.env === 'staging' ? 'בדיקות (staging)' : 'פיתוח'} – לא ייצור</p>
+      <p className="text-[11px] text-[#8A5A00] bg-[#FFF4D9] rounded px-2 py-1 self-start">שרת {BACKEND.env === 'staging' ? 'בדיקות (staging)' : 'פיתוח'} – לא ייצור</p>
 
       {status.state === 'account-deleted' && space !== GUEST ? (
         <div className="flex flex-col gap-2 rounded-[14px] bg-[#FDF0EF] p-3" data-testid="account-deleted">
-          <p className="text-[13px] text-[#17324D]">החשבון נמחק בשרת. הנתונים שלו עדיין במכשיר הזה. מה לעשות בהם?</p>
-          <button type="button" disabled={busy} onClick={() => run(async () => { await api.signOut(); setStatus({ state: 'signed-out' }); await switchSpace(GUEST, { transferFrom: space }); })} className="min-h-[44px] rounded-[14px] border border-[#DDE8EE] font-bold text-[#17324D]">
+          <p className="text-[13px] text-[#17396E]">החשבון נמחק בשרת. הנתונים שלו עדיין במכשיר הזה. מה לעשות בהם?</p>
+          <button type="button" disabled={busy} onClick={() => run(async () => { await api.signOut(); setStatus({ state: 'signed-out' }); await switchSpace(GUEST, { transferFrom: space }); })} className="min-h-[44px] rounded-[14px] border border-[#E2E5EC] font-bold text-[#17396E]">
             להעביר אותם לשימוש כאורח
           </button>
           <button type="button" disabled={busy} onClick={() => run(async () => { await api.signOut(); setStatus({ state: 'signed-out' }); await switchSpace(GUEST, { deleteSpace: space }); })} className="min-h-[44px] rounded-[14px] text-[#C95B53] font-black">
@@ -224,9 +224,9 @@ export default function AccountSection() {
       ) : null}
 
       {orphanAccountSpace && status.state !== 'account-deleted' ? (
-        <div className="flex flex-col gap-2 rounded-[14px] bg-[#F4F8FB] p-3">
-          <p className="text-[13px] text-[#17324D]">החיבור לחשבון פג. הנתונים המוצגים הם של החשבון. התחברו שוב כדי להמשיך לסנכרן.</p>
-          <button type="button" disabled={busy} onClick={() => run(() => switchSpace(GUEST))} className="min-h-[44px] rounded-[14px] border border-[#DDE8EE] font-bold text-[#17324D]">
+        <div className="flex flex-col gap-2 rounded-[14px] bg-[#EEF2F8] p-3">
+          <p className="text-[13px] text-[#17396E]">החיבור לחשבון פג. הנתונים המוצגים הם של החשבון. התחברו שוב כדי להמשיך לסנכרן.</p>
+          <button type="button" disabled={busy} onClick={() => run(() => switchSpace(GUEST))} className="min-h-[44px] rounded-[14px] border border-[#E2E5EC] font-bold text-[#17396E]">
             מעבר לנתוני האורח
           </button>
         </div>
@@ -235,17 +235,17 @@ export default function AccountSection() {
       {!user ? (
         step === 'email' ? (
           <div className="flex flex-col gap-2">
-            <p className="text-[13px] text-[#5C6F82]">אפשר להמשיך כאורח. לכל חשבון יש נתונים נפרדים במכשיר. מה שנרשם כאורח עובר לחשבון רק אם תאשרו זאת.</p>
+            <p className="text-[13px] text-[#556079]">אפשר להמשיך כאורח. לכל חשבון יש נתונים נפרדים במכשיר. מה שנרשם כאורח עובר לחשבון רק אם תאשרו זאת.</p>
             {PROVIDERS.map((p) => (
-              <button key={p} type="button" disabled={busy} onClick={() => void startSignIn(p)} className="min-h-[48px] rounded-[14px] border border-[#DDE8EE] bg-white font-extrabold text-[#17324D]" data-testid={`signin-${p}`}>
+              <button key={p} type="button" disabled={busy} onClick={() => void startSignIn(p)} className="min-h-[48px] rounded-[14px] border border-[#E2E5EC] bg-white font-extrabold text-[#17396E]" data-testid={`signin-${p}`}>
                 {PROVIDER_LABEL[p]}
               </button>
             ))}
             {PASSWORD_LOGIN ? (
-              <div className="flex flex-col gap-2 rounded-[14px] bg-[#FFF5DB] p-3" data-testid="password-signin">
+              <div className="flex flex-col gap-2 rounded-[14px] bg-[#FFF4D9] p-3" data-testid="password-signin">
                 <p className="text-[12px] text-[#8A5A00]">חשבון בדיקה (staging בלבד): דוא״ל וסיסמה שנוצרו בלוח הבקרה.</p>
-                <input aria-label="דוא״ל חשבון בדיקה" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-[48px] rounded-[14px] border border-[#DDE8EE] px-3 bg-white" />
-                <input aria-label="סיסמת חשבון בדיקה" type="password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-[48px] rounded-[14px] border border-[#DDE8EE] px-3 bg-white" />
+                <input aria-label="דוא״ל חשבון בדיקה" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-[48px] rounded-[14px] border border-[#E2E5EC] px-3 bg-white" />
+                <input aria-label="סיסמת חשבון בדיקה" type="password" dir="ltr" value={password} onChange={(e) => setPassword(e.target.value)} className="min-h-[48px] rounded-[14px] border border-[#E2E5EC] px-3 bg-white" />
                 <button
                   type="button"
                   disabled={busy || !email || !password}
@@ -265,17 +265,17 @@ export default function AccountSection() {
                 </button>
               </div>
             ) : null}
-            {PROVIDERS.length > 0 ? <p className="text-[12px] text-[#5C6F82]">או עם קוד בדוא״ל:</p> : null}
-            <label className="text-[13px] font-bold text-[#17324D]" htmlFor="acct-email">דוא״ל</label>
-            <input id="acct-email" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-[48px] rounded-[14px] border border-[#DDE8EE] px-3" />
-            <button type="button" disabled={busy || !/^\S+@\S+\.\S+$/.test(email)} onClick={() => run(async () => { await api.requestCode(email); setStep('code'); })} className="min-h-[48px] rounded-[14px] bg-[#2AAE9B] disabled:bg-[#A7B4C0] text-white font-extrabold">
+            {PROVIDERS.length > 0 ? <p className="text-[12px] text-[#556079]">או עם קוד בדוא״ל:</p> : null}
+            <label className="text-[13px] font-bold text-[#17396E]" htmlFor="acct-email">דוא״ל</label>
+            <input id="acct-email" type="email" dir="ltr" value={email} onChange={(e) => setEmail(e.target.value)} className="min-h-[48px] rounded-[14px] border border-[#E2E5EC] px-3" />
+            <button type="button" disabled={busy || !/^\S+@\S+\.\S+$/.test(email)} onClick={() => run(async () => { await api.requestCode(email); setStep('code'); })} className="min-h-[48px] rounded-[14px] bg-[#1F9D6B] disabled:bg-[#A7B4C0] text-white font-extrabold">
               שליחת קוד התחברות
             </button>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <label className="text-[13px] font-bold text-[#17324D]" htmlFor="acct-code">הקוד שנשלח ל-{email}</label>
-            <input id="acct-code" inputMode="numeric" autoComplete="one-time-code" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} className="min-h-[48px] rounded-[14px] border border-[#DDE8EE] px-3 tracking-widest" />
+            <label className="text-[13px] font-bold text-[#17396E]" htmlFor="acct-code">הקוד שנשלח ל-{email}</label>
+            <input id="acct-code" inputMode="numeric" autoComplete="one-time-code" dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} className="min-h-[48px] rounded-[14px] border border-[#E2E5EC] px-3 tracking-widest" />
             <button
               type="button"
               disabled={busy}
@@ -290,23 +290,23 @@ export default function AccountSection() {
                   await enterAccount(u);
                 })
               }
-              className="min-h-[48px] rounded-[14px] bg-[#2AAE9B] text-white font-extrabold"
+              className="min-h-[48px] rounded-[14px] bg-[#1F9D6B] text-white font-extrabold"
             >
               התחברות
             </button>
-            <button type="button" onClick={() => setStep('email')} className="min-h-[40px] text-[13px] text-[#5C6F82]">חזרה</button>
+            <button type="button" onClick={() => setStep('email')} className="min-h-[40px] text-[13px] text-[#556079]">חזרה</button>
           </div>
         )
       ) : mismatch ? (
         <div className="flex flex-col gap-2">
-          <p className="text-[14px] text-[#17324D]">מחובר: <span dir="ltr">{user.email}</span>. הנתונים המוצגים אינם של החשבון הזה.</p>
-          <button type="button" disabled={busy} onClick={() => run(() => enterAccount(user))} className="min-h-[44px] rounded-[14px] bg-[#2AAE9B] text-white font-extrabold">מעבר לנתוני החשבון</button>
-          <button type="button" disabled={busy} onClick={() => run(async () => { await api.signOut(); setUser(null); })} className="min-h-[44px] rounded-[14px] border border-[#DDE8EE] text-[#17324D] font-bold">התנתקות</button>
+          <p className="text-[14px] text-[#17396E]">מחובר: <span dir="ltr">{user.email}</span>. הנתונים המוצגים אינם של החשבון הזה.</p>
+          <button type="button" disabled={busy} onClick={() => run(() => enterAccount(user))} className="min-h-[44px] rounded-[14px] bg-[#1F9D6B] text-white font-extrabold">מעבר לנתוני החשבון</button>
+          <button type="button" disabled={busy} onClick={() => run(async () => { await api.signOut(); setUser(null); })} className="min-h-[44px] rounded-[14px] border border-[#E2E5EC] text-[#17396E] font-bold">התנתקות</button>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-[14px] text-[#17324D]">מחובר: <span dir="ltr">{user.email}</span></p>
-          <label className="flex flex-row items-center gap-2 min-h-[44px] text-[14px] font-bold text-[#17324D]">
+          <p className="text-[14px] text-[#17396E]">מחובר: <span dir="ltr">{user.email}</span></p>
+          <label className="flex flex-row items-center gap-2 min-h-[44px] text-[14px] font-bold text-[#17396E]">
             <input
               type="checkbox"
               checked={consent.cloudBackup}
@@ -323,31 +323,31 @@ export default function AccountSection() {
                     })
                   : setDialog('revoke')
               }
-              className="w-5 h-5 accent-[#2AAE9B]"
+              className="w-5 h-5 accent-[#1F9D6B]"
             />
             גיבוי בענן של פעולות שאינן פרטיות
           </label>
-          <p className="text-[11px] text-[#5C6F82]">שמירת הלשון, מודעות לדיבור, צדקה, מתנות לאביונים, ביקור חולים והרגל אישי לעולם לא נשלחים.</p>
-          <div className="flex flex-col rounded-[14px] bg-[#F4F8FB] px-3 py-2 min-h-[44px] justify-center" role="status" data-testid="sync-status">
-            <span className="text-[13px] font-bold text-[#17324D]">סנכרון: {STATUS_TEXT[status.state]}</span>
+          <p className="text-[11px] text-[#556079]">שמירת הלשון, מודעות לדיבור, צדקה, מתנות לאביונים, ביקור חולים והרגל אישי לעולם לא נשלחים.</p>
+          <div className="flex flex-col rounded-[14px] bg-[#EEF2F8] px-3 py-2 min-h-[44px] justify-center" role="status" data-testid="sync-status">
+            <span className="text-[13px] font-bold text-[#17396E]">סנכרון: {STATUS_TEXT[status.state]}</span>
             {status.state === 'error' ? <span className="text-[12px] text-[#C95B53]">{ERROR_TEXT[status.code]} ממתינים: {status.pending}</span> : null}
             {status.state === 'ok' ? (
-              <span className="text-[11px] text-[#5C6F82]">
+              <span className="text-[11px] text-[#556079]">
                 נשלחו {status.pushed}, התקבלו {status.pulled}, ממתינים {status.pending}
                 {status.rejected ? `, ${status.rejected} נשארו במכשיר בלבד` : ''}
               </span>
             ) : null}
           </div>
-          <button type="button" disabled={busy || status.state === 'syncing'} onClick={() => void sync()} className="min-h-[44px] rounded-[14px] border border-[#2AAE9B] text-[#1E8C7C] font-extrabold">סנכרון עכשיו</button>
-          <button type="button" disabled={busy} onClick={() => run(async () => { const data = await api.exportServerData(); const { saveExport } = await import('../lib/exportData'); await saveExport(JSON.stringify(data, null, 2), 'mitzvot-plus-cloud-export.json'); })} className="min-h-[44px] rounded-[14px] border border-[#DDE8EE] text-[#17324D] font-bold">
+          <button type="button" disabled={busy || status.state === 'syncing'} onClick={() => void sync()} className="min-h-[44px] rounded-[14px] border border-[#1F9D6B] text-[#1E8C7C] font-extrabold">סנכרון עכשיו</button>
+          <button type="button" disabled={busy} onClick={() => run(async () => { const data = await api.exportServerData(); const { saveExport } = await import('../lib/exportData'); await saveExport(JSON.stringify(data, null, 2), 'mitzvot-plus-cloud-export.json'); })} className="min-h-[44px] rounded-[14px] border border-[#E2E5EC] text-[#17396E] font-bold">
             ייצוא המידע שבשרת
           </button>
-          <button type="button" disabled={busy} onClick={() => setDialog('logout')} className="min-h-[44px] rounded-[14px] border border-[#DDE8EE] text-[#17324D] font-bold">התנתקות</button>
-          <button type="button" disabled={busy} onClick={() => setDialog('logout-wipe')} className="min-h-[44px] rounded-[14px] border border-[#DDE8EE] text-[#17324D] font-bold">התנתקות ומחיקת נתוני החשבון מהמכשיר</button>
+          <button type="button" disabled={busy} onClick={() => setDialog('logout')} className="min-h-[44px] rounded-[14px] border border-[#E2E5EC] text-[#17396E] font-bold">התנתקות</button>
+          <button type="button" disabled={busy} onClick={() => setDialog('logout-wipe')} className="min-h-[44px] rounded-[14px] border border-[#E2E5EC] text-[#17396E] font-bold">התנתקות ומחיקת נתוני החשבון מהמכשיר</button>
           <button type="button" disabled={busy} onClick={() => setDialog('delete')} className="min-h-[44px] rounded-[14px] text-[#C95B53] font-black">מחיקת החשבון</button>
         </div>
       )}
-      {notice ? <p role="status" className="text-[12px] text-[#5C6F82]">{notice}</p> : null}
+      {notice ? <p role="status" className="text-[12px] text-[#556079]">{notice}</p> : null}
       {message ? <p role="alert" className="text-[12px] text-[#C95B53]">{message}</p> : null}
 
       <ConfirmDialog

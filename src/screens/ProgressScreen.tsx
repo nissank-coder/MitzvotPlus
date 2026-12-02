@@ -21,9 +21,9 @@ const CELL: Record<string, string> = {
   goal: 'bg-brand',
   partial: 'bg-[#A8DCD4]',
   open: 'bg-white border-2 border-brand',
-  empty: 'bg-[#E6EEF3]',
-  rest: 'bg-[repeating-linear-gradient(135deg,#EEF3F6_0_5px,#F8FAFB_5px_10px)] border border-dashed border-[#C4D3DC]',
-  future: 'border border-dashed border-[#C4D3DC]',
+  empty: 'bg-[#E2E5EC]',
+  rest: 'bg-[repeating-linear-gradient(135deg,#EEF3F6_0_5px,#F8FAFB_5px_10px)] border border-dashed border-[#E2E5EC]',
+  future: 'border border-dashed border-[#E2E5EC]',
   before: 'bg-canvas border border-line',
 };
 
@@ -64,7 +64,7 @@ export function ProgressScreen() {
         <span className="text-[13px] text-ink-muted">ביחס לעצמך בלבד · {derived.stage.name}</span>
       </header>
 
-      <div className="flex flex-row gap-1 bg-[#E6EEF3] rounded-[14px] p-1" role="tablist" aria-label="תקופה">
+      <div className="flex flex-row gap-1 bg-[#E2E5EC] rounded-[14px] p-1" role="tablist" aria-label="תקופה">
         {PERIODS.map((p) => (
           <button
             key={p.key}

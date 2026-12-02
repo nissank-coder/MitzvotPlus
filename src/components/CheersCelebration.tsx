@@ -53,7 +53,7 @@ export function cheersLine(items: CheerItem[], word: string): string {
   return `${word} ${items.length === 2 ? 'פעמיים' : `${items.length} פעמים`} מ${who}`;
 }
 
-const COLORS = ['#71E000', '#263A80', '#F4B942', '#E9EEFA', '#4FA300', '#C7D2F0'];
+const COLORS = ['#5BD39A', '#1E4F96', '#F3B42F', '#E4ECF8', '#1F9D6B', '#C9D6EE'];
 
 export default function CheersCelebration() {
   const { space, state, calendar } = useAppStore();
@@ -171,7 +171,7 @@ export default function CheersCelebration() {
       </div>
       <div dir="rtl" className="relative w-full max-w-[360px] rounded-[28px] bg-brand text-white px-6 pt-7 pb-5 flex flex-col items-center gap-3 text-center ds-shadow-strong">
         <span className="w-16 h-16 rounded-full bg-lime flex items-center justify-center" aria-hidden="true">
-          <AppIcon name="heart" size={30} color="#172344" strokeWidth={2.6} />
+          <AppIcon name="heart" size={30} color="#16213A" strokeWidth={2.6} />
         </span>
         <h2 id="cheer-title" className="text-[46px] leading-none font-black tracking-tight" style={{ animation: reduced ? undefined : 'cheer-pop 520ms cubic-bezier(.2,.9,.3,1.3) both' }} data-testid="cheers-word">
           {word}!

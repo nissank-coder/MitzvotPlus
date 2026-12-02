@@ -246,7 +246,7 @@ export function CelebrationToast() {
         }`}
       >
         <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-lime" aria-hidden="true">
-          <AppIcon name={celebration.kind === 'award' ? 'trophy' : 'check'} size={18} color="#172344" strokeWidth={2.8} />
+          <AppIcon name={celebration.kind === 'award' ? 'trophy' : 'check'} size={18} color="#16213A" strokeWidth={2.8} />
         </span>
         <span className="flex-1 min-w-0 flex flex-col">
           <span className="text-[14px] font-extrabold leading-snug line-clamp-2">{celebration.title}</span>

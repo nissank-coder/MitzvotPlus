@@ -95,10 +95,10 @@ export function TracksScreen({ onOpenFeature }: Props) {
           ))}
         </section>
       ) : (
-        <div className="rounded-[22px] bg-[#17324D] p-4 flex flex-col gap-2">
-          <span className="text-[12px] font-extrabold text-[#9FD8CF]">אין אתגר פעיל</span>
+        <div className="rounded-[22px] bg-[#17396E] p-4 flex flex-col gap-2">
+          <span className="text-[12px] font-extrabold text-[#C9D6EE]">אין אתגר פעיל</span>
           <span className="text-[17px] font-black text-white">אתגר קטן נותן כיוון לשבוע</span>
-          <span className="text-[13px] text-[#C9D6E0]">נספר רק מיום ההצטרפות. שבת וחג לא נספרים כחסרים. האתגרים לא מוסיפים נקודות.</span>
+          <span className="text-[13px] text-[#C9D6EE]">נספר רק מיום ההצטרפות. שבת וחג לא נספרים כחסרים. האתגרים לא מוסיפים נקודות.</span>
         </div>
       )}
 

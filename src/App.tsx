@@ -1,5 +1,9 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BottomNav } from './components/BottomNav';
+import { BottomNav, QuickAddFab } from './components/BottomNav';
+import { TopBar } from './components/TopBar';
+import { Segmented } from './components/Segmented';
+import { LibraryScreen } from './screens/LibraryScreen';
+import { FriendsScreen } from './screens/FriendsScreen';
 import { QuickAddSheet } from './components/QuickAddSheet';
 import { RecordFlowProvider, RecordFocus } from './components/RecordFlow';
 import { SaveStatusBanner } from './components/SaveStatusBanner';
@@ -23,10 +27,6 @@ import { useReminders } from './native/useReminders';
 
 // Loaded on demand: the learning schedules are the largest data in the bundle.
 const LearningScreen = lazy(() => import('./screens/LearningScreen').then((m) => ({ default: m.LearningScreen })));
-// Demo-only screen: not even bundled in production (COMMUNITY_ENABLED is a build-time constant).
-const CommunityScreen = COMMUNITY_ENABLED
-  ? lazy(() => import('./screens/CommunityScreen').then((m) => ({ default: m.CommunityScreen })))
-  : null;
 // "לומדים יחד": the real social challenge, only in builds with a backend and VITE_SOCIAL=true.
 const TogetherScreen = SOCIAL_ENABLED ? lazy(() => import('./screens/TogetherScreen')) : null;
 const TogetherAutoSync = SOCIAL_ENABLED ? lazy(() => import('./components/TogetherAutoSync')) : null;
@@ -35,7 +35,7 @@ const TogetherHomeCard = SOCIAL_ENABLED ? lazy(() => import('./components/Togeth
 // Prayer and Tehillim texts are large; they load only when opened.
 const SiddurScreen = lazy(() => import('./screens/SiddurScreen').then((m) => ({ default: m.SiddurScreen })));
 const TehillimScreen = lazy(() => import('./screens/TehillimScreen').then((m) => ({ default: m.TehillimScreen })));
-import { COMMUNITY_ENABLED, SOCIAL_ENABLED } from './config/features';
+import { SOCIAL_ENABLED } from './config/features';
 import { BACKEND_ENABLED } from './backend/config';
 import { onAuthReturn } from './backend/oauth';
 
@@ -182,20 +182,48 @@ function MitzvotApp() {
         break;
     }
 
+    const top = <TopBar onOpenProfile={openProfile} onOpenProgress={() => selectTab('progress')} />;
     switch (tab) {
       case 'progress':
-        return <ProgressScreen />;
       case 'tracks':
-        return <TracksScreen onOpenFeature={openFeature} />;
-      case 'community':
-        if (!CommunityScreen) return <TracksScreen onOpenFeature={openFeature} />;
+        // "ההתקדמות שלי" holds the progress and the challenges (as in the design).
         return (
-          <Suspense fallback={null}>
-            <CommunityScreen onOpenProfile={openProfile} />
-          </Suspense>
+          <div className="flex-1 bg-canvas flex flex-col">
+            <div className="px-4 pt-2">{top}</div>
+            <div className="px-4">
+              <Segmented
+                label="ההתקדמות שלי"
+                value={tab === 'tracks' ? 'tracks' : 'progress'}
+                options={[
+                  { value: 'progress', label: 'התקדמות' },
+                  { value: 'tracks', label: 'אתגרים' },
+                ]}
+                onChange={(v) => setTab(v as TabKey)}
+              />
+            </div>
+            {tab === 'tracks' ? <TracksScreen onOpenFeature={openFeature} /> : <ProgressScreen />}
+          </div>
+        );
+      case 'library':
+        return <LibraryScreen onOpenFeature={openFeature} onOpenProfile={openProfile} onOpenProgress={() => selectTab('progress')} />;
+      case 'calendar':
+        return <HolidaysScreen onBack={() => selectTab('today')} onOpenProfile={openProfile} />;
+      case 'friends':
+      case 'community':
+        return (
+          <FriendsScreen
+            top={top}
+            together={
+              TogetherScreen ? (
+                <Suspense fallback={lazyFallback}>
+                  <TogetherScreen onBack={() => selectTab('today')} onOpenProfile={openProfile} onOpenLearning={() => openFeature('learning')} />
+                </Suspense>
+              ) : null
+            }
+          />
         );
       case 'me':
-        return <ProfileScreen />;
+        return <ProfileScreen onBack={() => selectTab('today')} />;
       case 'today':
       default:
         return (
@@ -251,7 +279,8 @@ function MitzvotApp() {
       <RecordFlowProvider openQuickAdd={(focus) => openQuickAdd(focus ?? null)}>
         <main className="flex-1 flex flex-col">{content}</main>
       </RecordFlowProvider>
-      <BottomNav active={tab} onSelect={selectTab} onAdd={() => setQuickAddVisible(true)} />
+      {tab !== 'me' ? <QuickAddFab onAdd={() => setQuickAddVisible(true)} /> : null}
+      <BottomNav active={tab} onSelect={selectTab} />
       <QuickAddSheet key={quickAdd?.n ?? 0} visible={quickAddVisible} focus={quickAdd?.focus ?? null} onClose={() => setQuickAddVisible(false)} />
       <CelebrationToast />
       {TogetherAutoSync ? (

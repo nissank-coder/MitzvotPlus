@@ -749,7 +749,7 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
               <input
                 type="checkbox"
                 role="switch"
-                className="w-6 h-6 accent-[#263A80]"
+                className="w-6 h-6 accent-[#1E4F96]"
                 checked={Boolean(friends?.me.shareLearning)}
                 disabled={busy || offline}
                 onChange={(e) => {

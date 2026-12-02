@@ -45,7 +45,7 @@ export function TextReader({ segments }: { segments: Segment[] }) {
 
 export function ReviewNotice() {
   return (
-    <p dir="rtl" className="text-[11px] leading-5 text-[#966500] bg-[#FFF5DB] rounded-[14px] px-3 py-2 mb-3">
+    <p dir="rtl" className="text-[11px] leading-5 text-[#966500] bg-[#FFF4D9] rounded-[14px] px-3 py-2 mb-3">
       הנוסח נלקח כלשונו מספריא וממתין לבדיקה רבנית. בכל ספק – לנהוג לפי הסידור המודפס והוראת הרב.
     </p>
   );

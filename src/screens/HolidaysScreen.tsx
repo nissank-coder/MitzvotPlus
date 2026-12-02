@@ -39,7 +39,7 @@ export function HolidaysScreen({ onBack, onOpenProfile }: Props) {
   return (
     <FeatureScreen title="חגים ומועדים" subtitle={`${calendar.day.hebrewDate} · ${calendar.city.il ? 'ארץ ישראל' : 'חוץ לארץ'}`} icon="calendar" onBack={onBack} onOpenProfile={onOpenProfile}>
       {uniqueToday.map((guide) => (
-        <Card key={guide.key} className="p-4 mb-4 border-[#F4B942]">
+        <Card key={guide.key} className="p-4 mb-4 border-[#F3B42F]">
           <SectionHeader title={`היום: ${guide.title}`} icon="star" />
           <GuideBody guide={guide} active />
         </Card>

@@ -1,5 +1,5 @@
-/** Bottom navigation (round 9): היום | התקדמות | + | מסלולים | אני. 'community' is dev-only. */
-export type TabKey = 'today' | 'progress' | 'tracks' | 'me' | 'community';
+/** Bottom navigation (redesign 02.12.2026): היום | סידור ולימוד | לוח שנה | ההתקדמות שלי | חברים. 'me' (the figure in the corner) and 'tracks' (challenges, inside the progress) are reached from screens; 'community' is dev-only. */
+export type TabKey = 'today' | 'library' | 'calendar' | 'progress' | 'friends' | 'tracks' | 'me' | 'community';
 export type FeatureKey =
   | 'blessings'
   | 'torah'

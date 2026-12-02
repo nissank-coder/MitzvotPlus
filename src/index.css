@@ -1,36 +1,41 @@
 @import "tailwindcss";
 
 /*
- * Design tokens (design round 1, 26.11.2026) – direction inspired by Clalit active+: deep blue,
- * lime for progress, light surfaces. Original identity for מצוות+; these are NOT Clalit's colours.
- * Measured contrast (WCAG): ink/canvas 14.5, muted/canvas 4.9, white/brand 10.5, ink/lime 9.1,
- * lime/brand 6.2 (fills on blue), lime-deep/white 3.2 (progress fills on light surfaces, always
- * with the number next to them). Small text never sits on lime; text on lime is ink.
+ * Design tokens – "מצוות פלוס" (owner's redesign in Claude Design, 02.12.2026; the feel of Clalit
+ * active+, an original identity). Warm light canvas, navy text, action blue, green for done and
+ * progress, gold for celebrations. The token NAMES stay (brand, lime, …) so every screen follows:
+ * "lime" is the success / progress green. Contrast (WCAG): ink/canvas 14.6, muted/canvas 5.6,
+ * white/brand 8.2, ink/lime 7.9, lime/brand-deep 6.0, lime-ink/lime-soft 6.4, white/lime-deep 3.4
+ * (fills and large text only).
  */
 @theme {
-  --color-brand: #263a80;
-  --color-brand-press: #1c2b62;
-  --color-brand-soft: #e9eefa;
-  --color-brand-line: #c9d4f0;
+  --color-brand: #1e4f96;
+  --color-brand-press: #17396e;
+  --color-brand-deep: #17396e;
+  --color-brand-soft: #e4ecf8;
+  --color-brand-line: #c9d6ee;
   --color-on-brand: #ffffff;
-  --color-on-brand-muted: #c7d2f0;
-  --color-lime: #71e000;
-  --color-lime-deep: #4fa300;
-  --color-lime-soft: #e4f9c8;
-  --color-lime-ink: #3d6b00;
-  --color-ink: #172344;
-  --color-ink-muted: #5f6d84;
-  --color-canvas: #f5f8fc;
+  --color-on-brand-muted: #c9d6ee;
+  --color-lime: #5bd39a;
+  --color-lime-deep: #1f9d6b;
+  --color-lime-soft: #e2f4eb;
+  --color-lime-ink: #11623f;
+  --color-gold: #f3b42f;
+  --color-gold-ink: #8a5a00;
+  --color-gold-soft: #fff4d9;
+  --color-ink: #16213a;
+  --color-ink-muted: #556079;
+  --color-canvas: #f5f3ee;
   --color-surface: #ffffff;
-  --color-line: #dce4f0;
-  --color-track: #e4eaf5;
+  --color-line: #e2e5ec;
+  --color-track: #e3e7ee;
   --color-danger: #c24a3d;
   --color-danger-soft: #fcedea;
   --color-amber-ink: #8a5a00;
-  --color-amber-soft: #fff4d6;
-  --font-sans: 'Heebo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --color-amber-soft: #fff4d9;
+  --font-sans: 'Rubik', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --radius-card: 22px;
-  --radius-hero: 28px;
+  --radius-hero: 26px;
 }
 
 /* Safe areas: Capacitor injects --safe-area-inset-* on Android; iOS and browsers provide env(). */
@@ -60,7 +65,7 @@ body {
   body,
   #root {
     min-height: 100%;
-    font-family: 'Heebo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Rubik', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
   button {

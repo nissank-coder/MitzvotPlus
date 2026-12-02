@@ -54,13 +54,13 @@ export function recordPlan(id: string): RecordPlan | null {
 }
 
 export const HABIT_DOMAINS: Record<HabitDomain, { title: string; color: string; background: string }> = {
-  blessings: { title: 'ברכות', color: '#946300', background: '#FFF5DB' },
+  blessings: { title: 'ברכות', color: '#946300', background: '#FFF4D9' },
   learning: { title: 'לימוד תורה', color: '#6B4FB8', background: '#EFEAFB' },
-  prayer: { title: 'תפילה', color: '#1B6F8F', background: '#E3F0F6' },
+  prayer: { title: 'תפילה', color: '#1E4F96', background: '#E3F0F6' },
   chesed: { title: 'חסד', color: '#B4532A', background: '#FFF0EA' },
   gratitude: { title: 'הכרת הטוב', color: '#2E7D5B', background: '#E6F5EC' },
-  speech: { title: 'מודעות לדיבור', color: '#1B6F8F', background: '#E3F0F6' },
-  personal: { title: 'התמדה אישית', color: '#17324D', background: '#EEF3F6' },
+  speech: { title: 'מודעות לדיבור', color: '#1E4F96', background: '#E3F0F6' },
+  personal: { title: 'התמדה אישית', color: '#17396E', background: '#EEF3F6' },
 };
 
 const PRAYERS: ActionKey[] = ['shacharit', 'mincha', 'arvit', 'musaf', 'prayer'];

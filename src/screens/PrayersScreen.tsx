@@ -61,7 +61,7 @@ export function PrayersScreen({ onBack, onOpenProfile, onOpenSiddur }: Props) {
         <button
           type="button"
           onClick={() => onOpenSiddur()}
-          className="w-full min-h-[48px] mt-3 rounded-full bg-[#1B6F8F] text-white text-[15px] font-black"
+          className="w-full min-h-[48px] mt-3 rounded-full bg-[#1E4F96] text-white text-[15px] font-black"
         >
           פתיחת הסידור (נוסח ספרד)
         </button>
