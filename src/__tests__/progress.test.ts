@@ -56,7 +56,10 @@ describe('levels', () => {
     expect(levelInfo(0)).toMatchObject({ level: 1, toNext: 500 });
     expect(levelInfo(500)).toMatchObject({ level: 2, toNext: 1000, progress: 0 });
     expect(levelInfo(1000).progress).toBeCloseTo(0.5);
-    expect(levelInfo(1_000_000)).toMatchObject({ level: 10, isMax: true, toNext: 0 });
+    expect(levelInfo(75_000)).toMatchObject({ level: 10, name: 'נר תמיד', toNext: 25_000, isMax: false });
+    // There is always a next level: after 75,000 every 25,000 points is one more.
+    expect(levelInfo(1_000_000)).toMatchObject({ level: 47, name: 'נר תמיד · 38', toNext: 0 + 25_000, inLevel: 0, isMax: false });
+    expect(levelInfo(112_500)).toMatchObject({ level: 11, inLevel: 12_500, span: 25_000, progress: 0.5 });
   });
 });
 

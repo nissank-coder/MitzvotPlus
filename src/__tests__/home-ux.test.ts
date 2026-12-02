@@ -12,12 +12,12 @@ describe('the persistence level bar', () => {
     expect(l.progress).toBeCloseTo(0.4);
     expect(levelSentence(l)).toBe('עוד 1,200 נקודות לרמה הבאה');
   });
-  it('on a level boundary the bar starts at 0; the top level never says "0 more points"', () => {
-    expect(levelInfo(1500)).toMatchObject({ level: 3, inLevel: 0, progress: 0 });
-    const top = levelInfo(80_000);
-    expect(top.isMax).toBe(true);
-    expect(levelSentence(top)).not.toMatch(/עוד 0/);
-    expect(levelSentence(top)).toMatch(/השלמת את כל הרמות/);
+  it('on a level boundary the bar starts at 0; there is always a next level, never "0 more points"', () => {
+    expect(levelInfo(1500)).toMatchObject({ level: 3, inLevel: 0, progress: 0, name: 'בונים שגרה' });
+    const high = levelInfo(80_000);
+    expect(high).toMatchObject({ level: 10, isMax: false, toNext: 20_000 });
+    expect(levelSentence(high)).toBe('עוד 20,000 נקודות לרמה הבאה');
+    for (let p = 0; p < 2_000_000; p += 997) expect(levelInfo(p).toNext).toBeGreaterThan(0);
   });
 });
 

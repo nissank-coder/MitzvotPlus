@@ -316,10 +316,10 @@ export function AppStoreProvider({ children }: PropsWithChildren): React.ReactEl
     setCelebration((prev) => ({
       id: at,
       kind: 'award',
-      title: `עלית לרמת התמדה ${now}!`,
+      title: `עלית לרמת התמדה ${now} – ${derived.level.name}!`,
       logIds: prev && at - prev.id < 3000 ? prev.logIds : undefined,
       logTitle: prev && at - prev.id < 3000 ? prev.logTitle : undefined,
-      detail: [prev && at - prev.id < 3000 ? prev.title : null, derived.level.isMax ? 'השלמת את כל הרמות. אפשר להמשיך עם אתגר או יעד אישי' : `עוד ${derived.level.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`]
+      detail: [prev && at - prev.id < 3000 ? prev.title : null, `עוד ${derived.level.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`]
         .filter(Boolean)
         .join(' · '),
     }));

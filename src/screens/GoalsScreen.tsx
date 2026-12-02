@@ -57,9 +57,7 @@ export function GoalsScreen({ onBack, onOpenProfile, onOpenBlessings, onOpenTora
             </span>
           ) : null}
           <span dir="rtl" className="text-ink-muted text-[11px] mt-1">
-            {level.isMax
-              ? `הגעת לדרגה הגבוהה ביותר – ${level.name}`
-              : `${level.name} · עוד ${level.toNext.toLocaleString('he-IL')} נקודות לדרגה הבאה`}
+            {`${level.name} · עוד ${level.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`}
           </span>
           <div className="w-full h-[7px] rounded-full bg-[#EEF2F8] mt-3 overflow-hidden">
             <div className="h-full rounded-full bg-brand" style={{ width: `${level.progress * 100}%` }} />

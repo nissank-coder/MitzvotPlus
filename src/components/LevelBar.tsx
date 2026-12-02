@@ -8,12 +8,11 @@ import { ds } from '../theme';
  * "רמת התמדה" (review of 02.12.2026, §4): one term, one calculation – derived.level / levelInfo() –
  * for the home screen and the progress screen. The bar is the way inside the CURRENT level (points
  * since its start out of the level's size), never the total divided by the next threshold. The level
- * measures activity in the app; the old level names ("נאמן", "עובד ה׳") are not shown, as they read
- * as a statement about a person. At the top level there is no "0 more points": the level is done and
- * a next goal is offered instead.
+ * measures activity in the app. Since the redesign (02.12.2026) each level has a name for the stage of
+ * the routine ("בונים שגרה"), never a statement about the person, and there is no top level.
  */
 export function levelSentence(l: LevelInfo): string {
-  return l.isMax ? 'השלמת את כל הרמות. אפשר להמשיך עם אתגר או יעד אישי' : `עוד ${l.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`;
+  return `עוד ${l.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`;
 }
 
 export function LevelBar({ level, onOpen, detailed = false, onBrand = false }: { level: LevelInfo; onOpen?: () => void; detailed?: boolean; onBrand?: boolean }) {
@@ -25,6 +24,9 @@ export function LevelBar({ level, onOpen, detailed = false, onBrand = false }: {
         <AppIcon name="star" size={15} color={onBrand ? ds.lime : ds.brand} strokeWidth={2.4} />
         <span className={`text-[14px] font-extrabold ${text}`} data-testid="level-title">
           רמת התמדה <Num>{level.level}</Num>
+        </span>
+        <span className={`text-[13px] font-bold ${onBrand ? 'text-gold' : 'text-gold-ink'}`} data-testid="level-name">
+          {level.name}
         </span>
         {detailed ? (
           <span className={`mr-auto text-[12px] ${muted}`}>
