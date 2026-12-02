@@ -6,7 +6,8 @@ import { AppIcon } from './AppIcon';
 /**
  * Bottom navigation of the redesign (owner's decision 02.12.2026): five places – היום, סידור ולימוד,
  * לוח שנה, ההתקדמות שלי, חברים (RTL: the first is on the right). The personal area is the figure in
- * the top corner; recording is the floating + (QuickAddFab). "אתגרים" lives inside the progress.
+ * the top corner; quick recording is the "תיעוד מהיר" chip above the home roller (design v2.1 removed
+ * the floating +). "אתגרים" lives inside the progress.
  */
 const items: Array<{ key: TabKey; label: string; icon: IconName }> = [
   { key: 'today', label: 'היום', icon: 'home' },
@@ -43,22 +44,5 @@ export function BottomNav({ active, onSelect }: { active: TabKey; onSelect: (tab
         );
       })}
     </nav>
-  );
-}
-
-/** The floating "+" (quick recording), above the bar on the left – as in the design. */
-export function QuickAddFab({ onAdd }: { onAdd: () => void }) {
-  return (
-    <div dir="ltr" className="sticky z-40 h-0 flex flex-row justify-start px-4" style={{ bottom: 'calc(80px + var(--sab))' }}>
-      <button
-        type="button"
-        onClick={onAdd}
-        aria-label="תיעוד מהיר – הוספת פעולה"
-        className="-mt-[64px] w-16 h-16 rounded-[20px] bg-brand active:bg-brand-press flex items-center justify-center shadow-[0_8px_20px_rgba(30,79,150,0.35)]"
-        data-testid="quick-add-fab"
-      >
-        <AppIcon name="plus" size={32} color={ds.white} strokeWidth={2.4} />
-      </button>
-    </div>
   );
 }

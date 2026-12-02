@@ -83,6 +83,8 @@ type StoreValue = {
   dismissCelebration: () => void;
   addAction: (key: ActionKey, options?: ActionOptions) => void;
   addBlessing: (category: BlessingCategory, title?: string) => void;
+  /** "כמה יחד" (design v2.1): n blessings at once, each its own entry (each can be removed). */
+  addBlessings: (n: number) => void;
   backfill: (inputs: Array<{ key: ActionKey; dateKey: string; title?: string }>, days: string[]) => void;
   removeLog: (id: string) => void;
   startSpeech: () => void;
@@ -487,6 +489,11 @@ export function AppStoreProvider({ children }: PropsWithChildren): React.ReactEl
       addAction,
       previewPoints,
       addBlessing: (category, title) => addAction('blessing', { category, title }),
+      addBlessings: (n) => {
+        const at = Date.now();
+        const count = Math.max(1, Math.min(50, Math.floor(n)));
+        dispatch({ type: 'addActions', payload: Array.from({ length: count }, (_, i) => inputFor('blessing', { category: 'other' }, at + i)) });
+      },
       backfill: (inputs, days) =>
         dispatch({
           type: 'addActions',

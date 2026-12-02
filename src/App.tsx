@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BottomNav, QuickAddFab } from './components/BottomNav';
+import { BottomNav } from './components/BottomNav';
 import { TopBar } from './components/TopBar';
 import { Segmented } from './components/Segmented';
 import { LibraryScreen } from './screens/LibraryScreen';
@@ -287,7 +287,6 @@ function MitzvotApp() {
       <RecordFlowProvider openQuickAdd={(focus) => openQuickAdd(focus ?? null)}>
         <main className="flex-1 flex flex-col">{content}</main>
       </RecordFlowProvider>
-      {tab !== 'me' ? <QuickAddFab onAdd={() => setQuickAddVisible(true)} /> : null}
       <BottomNav active={tab} onSelect={selectTab} />
       <QuickAddSheet key={quickAdd?.n ?? 0} visible={quickAddVisible} focus={quickAdd?.focus ?? null} onClose={() => setQuickAddVisible(false)} />
       <CelebrationToast />

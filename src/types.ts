@@ -165,6 +165,10 @@ export type AppSettings = {
   reminder?: { enabled: boolean; time: string; decidedAt?: number };
   /** Font size of prayer / Tehillim text (px). */
   readerFontSize?: number;
+  /** The private speech counter on the home roller (design v2.1); absent = shown once started. */
+  speechOnHome?: boolean;
+  /** Reminder wording (design v2.1): plain, warm ("צדיק") or short. Lock screen stays generic. */
+  reminderStyle?: 'plain' | 'warm' | 'short';
 };
 
 export type AppState = {

@@ -1,57 +1,86 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { habitIllustration, PRAYER_ILLUSTRATION } from '../lib/illustrations';
+import { habitIllustration, ILL, PRAYER_ILLUSTRATION } from '../lib/illustrations';
 import type { ActionKey } from '../types';
 import { AppIcon } from './AppIcon';
 import { ds } from '../theme';
 
 /**
- * The habit roller (owner's redesign, 02.12.2026): the habits the user chose, as round pictures on a
- * wheel – the one in the middle large, with a ring of today's progress; swipe or tap to turn it. The
- * card under it belongs to the habit in the middle and records through the app's one recording flow
- * (a prayer still asks "in a minyan or not"; undo stays in the message that follows). Turning the
- * wheel records nothing.
+ * The domain roller (owner's design v2.1, 02.12.2026): the habits the user chose, and – when they are
+ * on – 100 ברכות, the private שמירת הלשון counter and a seasonal domain (חנוכה), as round pictures on
+ * a wheel. The one in the middle is large with a ring of today's progress; the nearest neighbours carry
+ * a short label. Swipe (over 36px) or tap to turn it; it never turns by itself, and turning records
+ * nothing. The card under it belongs to the domain in the middle and records through the app's one
+ * recording flow (a prayer still asks "in a minyan or not"; undo stays in the message that follows).
+ * "כל התחומים" is a full alternative to the wheel, as a grid.
  */
+export type RollerKind = 'habit' | 'brachot' | 'lashon' | 'chanukah';
 export type RollerHabit = {
   id: string;
   title: string;
+  /** Short name under a neighbour. */
+  short?: string;
   value: number;
   needed: number;
   done: boolean;
+  kind?: RollerKind;
+  /** A private domain: blue ring, no badge, never compared or shared. */
+  private?: boolean;
+  /** A line under the title on the card. */
+  note?: string;
 };
 
 type Props = {
   habits: RollerHabit[];
-  /** The habit to start on (the recommended next step). */
+  /** The domain to start on (the recommended next step). */
   startId?: string;
+  /** Turn to this domain (from "כל התחומים"); changes when the user picks one. */
+  selectId?: { id: string; at: number } | null;
   /** Prayers already recorded today (for the three-prayers card). */
   prayersToday: Set<string>;
   locked?: boolean;
   actionText: (id: string, needed: number) => string;
   onRecordHabit: (id: string) => void;
   onRecordAction: (key: ActionKey) => void;
+  /** "כמה יחד": n blessings at once. */
+  onRecordBlessings: (n: number) => void;
   onOpenBlessings: () => void;
+  onOpenSpeech: () => void;
+  /** The private counter, already formatted ("3 ימים ו־4 שעות"), or null before it started. */
+  speechText: string | null;
 };
 
-const SIZE = [148, 70, 58, 48];
-const DIST = [0, 116, 184, 238];
-const TOP = [4, 60, 70, 78];
+const SIZE = [140, 66, 54, 44];
+const DIST = [0, 112, 178, 230];
+const TOP = [4, 42, 48, 54];
 const PRAYERS: Array<{ key: ActionKey; name: string }> = [
   { key: 'shacharit', name: 'שחרית' },
   { key: 'mincha', name: 'מנחה' },
   { key: 'arvit', name: 'ערבית' },
 ];
 
-export function HabitRoller({ habits, startId, prayersToday, locked, actionText, onRecordHabit, onRecordAction, onOpenBlessings }: Props) {
+export function rollerPicture(h: RollerHabit): string {
+  if (h.kind === 'brachot') return ILL.brachot100;
+  if (h.kind === 'lashon') return ILL.lashon;
+  if (h.kind === 'chanukah') return ILL.hanukkiah;
+  return habitIllustration(h.id);
+}
+
+export function HabitRoller(props: Props) {
+  const { habits, startId, selectId, prayersToday, locked, actionText, onRecordHabit, onRecordAction, onRecordBlessings, onOpenBlessings, onOpenSpeech, speechText } = props;
   const n = habits.length;
   const startIndex = Math.max(0, habits.findIndex((h) => h.id === startId));
   const [sel, setSel] = useState(startIndex);
-  const chosen = useRef(false);
-  // Until the user turns the wheel, it follows the recommended next step.
+  const [many, setMany] = useState<number | null>(null);
+  // It starts on the recommended step and then never turns by itself (design v2.1): after a
+  // recording the same domain stays in the middle, so a double tap cannot record the next one.
   useEffect(() => {
-    if (!chosen.current) setSel(startIndex);
-  }, [startIndex]);
+    if (!selectId) return;
+    const i = habits.findIndex((h) => h.id === selectId.id);
+    if (i >= 0) setSel(i);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectId]);
   const pick = (i: number) => {
-    chosen.current = true;
+    setMany(null);
     setSel(((i % n) + n) % n);
   };
   const drag = useRef<{ x: number; moved: boolean } | null>(null);
@@ -65,15 +94,16 @@ export function HabitRoller({ habits, startId, prayersToday, locked, actionText,
     if (d < -n / 2 + 0.5) d += n;
     const a = Math.min(3, Math.abs(d));
     const hidden = Math.abs(d) > 3;
-    // RTL: the next habits are to the left of the one in the middle.
+    // RTL: the next domains are to the left of the one in the middle.
     const offset = d === 0 ? 0 : d > 0 ? -DIST[a]! : DIST[a]!;
     return { h, i, d, a, hidden, offset, size: SIZE[a]! };
   });
+  const isBrachot = cur.kind === 'brachot' || cur.id === 'blessings-20' || cur.id === 'blessings-50';
 
   return (
-    <section aria-label="ההרגלים שלי היום" className="flex flex-col gap-1" data-testid="habit-roller">
+    <section aria-label="התחומים שלי היום" className="flex flex-col gap-1" data-testid="habit-roller">
       <div
-        className="relative h-[156px] -mx-4 overflow-hidden touch-pan-y select-none"
+        className="relative h-[176px] -mx-4 overflow-hidden touch-pan-y select-none"
         onPointerDown={(e) => (drag.current = { x: e.clientX, moved: false })}
         onPointerMove={(e) => {
           if (drag.current && Math.abs(e.clientX - drag.current.x) > 8) drag.current.moved = true;
@@ -90,59 +120,79 @@ export function HabitRoller({ habits, startId, prayersToday, locked, actionText,
         {items.map(({ h, i, d, a, hidden, offset, size }) => {
           const frac = h.needed > 0 ? Math.min(1, h.value / h.needed) : 0;
           const C = 2 * Math.PI * 44;
+          const ring = h.private ? '#5B9BE6' : ds.limeDeep;
+          const move = reduced ? undefined : 'left 380ms cubic-bezier(.2,.8,.2,1), top 380ms cubic-bezier(.2,.8,.2,1), width 380ms cubic-bezier(.2,.8,.2,1), height 380ms cubic-bezier(.2,.8,.2,1), opacity 200ms';
           return (
-            <button
-              key={h.id}
-              type="button"
-              onClick={() => {
-                if (drag.current?.moved) return;
-                pick(i);
-              }}
-              aria-pressed={d === 0}
-              aria-label={`${h.title}: ${Math.min(h.value, h.needed)} מתוך ${h.needed}${h.done ? ', הושלם' : ''}`}
-              tabIndex={hidden ? -1 : 0}
-              className="absolute rounded-full bg-surface p-0"
-              style={{
-                width: size,
-                height: size,
-                left: `calc(50% + ${offset}px - ${size / 2}px)`,
-                top: TOP[a],
-                opacity: hidden ? 0 : 1,
-                pointerEvents: hidden ? 'none' : undefined,
-                boxShadow: d === 0 ? '0 10px 26px rgba(22,33,58,0.14)' : '0 4px 12px rgba(22,33,58,0.10)',
-                transition: reduced ? undefined : 'left 260ms ease, top 260ms ease, width 260ms ease, height 260ms ease, opacity 200ms',
-              }}
-              data-testid={d === 0 ? 'roller-center' : 'roller-item'}
-            >
-              <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
-                <circle cx="50" cy="50" r="44" fill="none" stroke={ds.track} strokeWidth={d === 0 ? 6 : 8} />
-                {frac > 0 ? <circle cx="50" cy="50" r="44" fill="none" stroke={ds.limeDeep} strokeWidth={d === 0 ? 6 : 8} strokeLinecap="round" strokeDasharray={`${(frac * C).toFixed(1)} ${C.toFixed(1)}`} /> : null}
-              </svg>
-              <img src={habitIllustration(h.id)} alt="" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: size * (d === 0 ? 0.5 : 0.58), height: size * (d === 0 ? 0.5 : 0.58) }} />
-              {h.done ? (
-                <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 rounded-full bg-lime-deep border-2 border-surface flex items-center justify-center" style={{ width: d === 0 ? 34 : 22, height: d === 0 ? 34 : 22 }}>
-                  <AppIcon name="check" size={d === 0 ? 18 : 12} color={ds.white} strokeWidth={3} />
+            <React.Fragment key={h.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  if (drag.current?.moved) return;
+                  pick(i);
+                }}
+                aria-pressed={d === 0}
+                aria-label={h.private ? `${h.title}: מונה פרטי` : `${h.title}: ${Math.min(h.value, h.needed)} מתוך ${h.needed}${h.done ? ', הושלם' : ''}`}
+                tabIndex={hidden ? -1 : 0}
+                className="absolute rounded-full bg-surface p-0"
+                style={{
+                  width: size,
+                  height: size,
+                  left: `calc(50% + ${offset}px - ${size / 2}px)`,
+                  top: TOP[a],
+                  opacity: hidden ? 0 : 1,
+                  pointerEvents: hidden ? 'none' : undefined,
+                  boxShadow: d === 0 ? '0 10px 26px rgba(22,33,58,0.14)' : '0 4px 12px rgba(22,33,58,0.10)',
+                  transition: move,
+                }}
+                data-testid={d === 0 ? 'roller-center' : 'roller-item'}
+              >
+                <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
+                  <circle cx="50" cy="50" r="44" fill="none" stroke={ds.track} strokeWidth={d === 0 ? 6 : 8} />
+                  {frac > 0 ? <circle cx="50" cy="50" r="44" fill="none" stroke={ring} strokeWidth={d === 0 ? 6 : 8} strokeLinecap="round" strokeDasharray={`${(frac * C).toFixed(1)} ${C.toFixed(1)}`} /> : null}
+                </svg>
+                <img src={rollerPicture(h)} alt="" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: size * (d === 0 ? 0.5 : 0.58), height: size * (d === 0 ? 0.5 : 0.58) }} />
+                {h.done && !h.private ? (
+                  <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 rounded-full bg-gold border-2 border-surface flex items-center justify-center" style={{ width: d === 0 ? 34 : 22, height: d === 0 ? 34 : 22 }}>
+                    <AppIcon name="check" size={d === 0 ? 18 : 12} color={ds.ink} strokeWidth={3} />
+                  </span>
+                ) : null}
+              </button>
+              {a >= 1 && a <= 2 && !hidden ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute text-[12px] font-bold text-ink-muted text-center truncate"
+                  style={{ width: 76, left: `calc(50% + ${offset}px - 38px)`, top: TOP[a]! + size + 6, transition: move }}
+                >
+                  {h.short ?? h.title}
                 </span>
               ) : null}
-            </button>
+            </React.Fragment>
           );
         })}
       </div>
 
       <section aria-labelledby="roller-card-title" className="relative bg-surface rounded-[26px] px-4 pt-3 pb-4 shadow-[0_8px_28px_rgba(22,33,58,0.09)]" data-testid="roller-card">
         <div className="flex flex-row items-center justify-between">
-          <button type="button" onClick={() => pick(sel - 1)} aria-label="ההרגל הקודם" className="w-11 h-11 rounded-full flex items-center justify-center text-ink-muted">
+          <button type="button" onClick={() => pick(sel - 1)} aria-label="התחום הקודם" className="w-11 h-11 rounded-full flex items-center justify-center">
             <AppIcon name="chevronRight" size={22} color={ds.inkMuted} />
           </button>
-          <h2 id="roller-card-title" className="flex flex-col items-center text-center">
-            <span dir="ltr" className="text-[40px] font-bold text-ink leading-none">
-              {Math.min(cur.value, cur.needed)}
-              <span className="text-[22px] font-medium text-ink-muted">/{cur.needed}</span>
-            </span>
+          <h2 id="roller-card-title" className="flex flex-col items-center text-center min-w-0">
+            {cur.kind === 'lashon' ? (
+              <span className="text-[30px] font-bold text-ink leading-tight" data-testid="roller-lashon-time">
+                {speechText ?? 'עוד לא התחלת'}
+              </span>
+            ) : (
+              <span dir="ltr" className="text-[34px] font-bold text-ink leading-none">
+                {Math.min(cur.value, cur.needed)}
+                <span className="text-[20px] font-medium text-ink-muted">/{cur.needed}</span>
+              </span>
+            )}
             <span className="text-[19px] font-bold text-ink mt-1">{cur.title}</span>
-            <span className="text-[14px] text-ink-muted">{cur.done ? 'הושלם היום' : 'היום'}</span>
+            <span className={`text-[14px] ${cur.done && !cur.private ? 'font-bold text-lime-ink' : 'text-ink-muted'}`}>
+              {cur.note ?? (cur.done ? 'הושלם היום' : 'היום')}
+            </span>
           </h2>
-          <button type="button" onClick={() => pick(sel + 1)} aria-label="ההרגל הבא" className="w-11 h-11 rounded-full flex items-center justify-center">
+          <button type="button" onClick={() => pick(sel + 1)} aria-label="התחום הבא" className="w-11 h-11 rounded-full flex items-center justify-center">
             <AppIcon name="chevronLeft" size={22} color={ds.inkMuted} />
           </button>
         </div>
@@ -168,16 +218,59 @@ export function HabitRoller({ habits, startId, prayersToday, locked, actionText,
               );
             })}
           </div>
-        ) : cur.id === 'blessings-20' || cur.id === 'blessings-50' ? (
-          <div className="flex flex-row gap-2 mt-3">
-            <button type="button" disabled={locked} onClick={() => onRecordAction('blessing')} className="flex-1 min-h-[52px] rounded-[18px] bg-brand text-white text-[17px] font-bold flex flex-row items-center justify-center gap-2" data-testid="roller-blessing">
-              <AppIcon name="plus" size={20} color={ds.white} strokeWidth={2.6} />
-              ברכה
-            </button>
-            <button type="button" onClick={onOpenBlessings} className="min-h-[52px] px-4 rounded-[18px] border-2 border-brand text-brand text-[15px] font-bold">
-              לפי סוג
-            </button>
-          </div>
+        ) : isBrachot ? (
+          many !== null ? (
+            <div className="flex flex-row items-center gap-2 mt-3" role="group" aria-label="כמה ברכות יחד">
+              <button type="button" onClick={() => setMany((m) => Math.max(2, (m ?? 2) - 1))} aria-label="פחות" className="w-12 h-12 rounded-full bg-canvas text-[24px] font-bold text-ink">
+                −
+              </button>
+              <span className="w-12 text-center text-[24px] font-bold text-ink" aria-live="polite" data-testid="roller-many-count">
+                {many}
+              </span>
+              <button type="button" onClick={() => setMany((m) => Math.min(50, (m ?? 2) + 1))} aria-label="יותר" className="w-12 h-12 rounded-full bg-canvas text-[24px] font-bold text-ink">
+                +
+              </button>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => {
+                  onRecordBlessings(many);
+                  setMany(null);
+                }}
+                className="flex-1 min-h-[52px] rounded-[18px] bg-brand text-white text-[17px] font-bold"
+                data-testid="roller-many-add"
+              >
+                הוספה
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-row gap-2 mt-3">
+              <button type="button" disabled={locked} onClick={() => onRecordAction('blessing')} className="flex-1 min-h-[52px] rounded-[18px] bg-brand text-white text-[17px] font-bold flex flex-row items-center justify-center gap-2" data-testid="roller-blessing">
+                <AppIcon name="plus" size={20} color={ds.white} strokeWidth={2.6} />
+                ברכה אחת
+              </button>
+              <button type="button" disabled={locked} onClick={() => setMany(3)} className="min-h-[52px] px-4 rounded-[18px] border-2 border-brand text-brand text-[15px] font-bold" data-testid="roller-many">
+                כמה יחד
+              </button>
+              <button type="button" onClick={onOpenBlessings} aria-label="100 ברכות – למסך המלא" className="min-h-[52px] w-12 rounded-[18px] bg-brand-soft flex items-center justify-center">
+                <AppIcon name="chevronLeft" size={20} color={ds.brand} />
+              </button>
+            </div>
+          )
+        ) : cur.kind === 'lashon' ? (
+          <button type="button" onClick={onOpenSpeech} className="w-full mt-3 min-h-[52px] rounded-[18px] bg-brand-soft text-brand text-[17px] font-bold" data-testid="roller-lashon">
+            {speechText ? 'למסך הפרטי' : 'התחלת מעקב'}
+          </button>
+        ) : cur.kind === 'chanukah' ? (
+          <button
+            type="button"
+            disabled={cur.done || locked}
+            onClick={() => onRecordAction('chanukahCandles')}
+            className={`w-full mt-3 min-h-[54px] rounded-[18px] text-[18px] font-bold ${cur.done ? 'bg-lime-soft text-lime-ink' : 'bg-brand text-white'}`}
+            data-testid="roller-chanukah"
+          >
+            {cur.done ? 'נרשם היום ✓' : 'הדלקתי'}
+          </button>
         ) : (
           <button
             type="button"
@@ -196,7 +289,43 @@ export function HabitRoller({ habits, startId, prayersToday, locked, actionText,
             )}
           </button>
         )}
+        {cur.private ? <p className="text-[12px] text-ink-muted text-center mt-2">פרטי · לא משותף ולא מדורג</p> : null}
       </section>
     </section>
+  );
+}
+
+/** "כל התחומים": the whole wheel as a grid – a full alternative to turning it. */
+export function AllDomainsSheet({ habits, onPick, onClose, onEditHabits }: { habits: RollerHabit[]; onPick: (id: string) => void; onClose: () => void; onEditHabits: () => void }) {
+  return (
+    <div role="dialog" aria-modal="true" aria-label="כל התחומים" className="fixed inset-0 z-50 flex flex-col justify-end bg-[rgba(16,22,40,0.45)]" onClick={onClose}>
+      <div dir="rtl" className="bg-surface rounded-t-[28px] px-4 pt-4 pb-[calc(20px+var(--sab,0px))] max-h-[80vh] overflow-y-auto" onClick={(e) => e.stopPropagation()} data-testid="all-domains">
+        <div className="flex flex-row items-center justify-between mb-3">
+          <h2 className="text-[20px] font-bold text-ink">כל התחומים</h2>
+          <button type="button" onClick={onClose} aria-label="סגירה" className="w-11 h-11 rounded-full flex items-center justify-center">
+            <AppIcon name="close" size={20} color={ds.inkMuted} />
+          </button>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5">
+          {habits.map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              onClick={() => onPick(h.id)}
+              className={`flex flex-col items-center gap-1.5 rounded-[20px] p-3 border-2 ${h.done && !h.private ? 'border-lime-deep bg-lime-soft' : 'border-line bg-surface'}`}
+              aria-label={h.private ? `${h.title}: מונה פרטי` : `${h.title}: ${Math.min(h.value, h.needed)} מתוך ${h.needed}`}
+            >
+              <img src={rollerPicture(h)} alt="" className="w-12 h-12" />
+              <span className="text-[14px] font-bold text-ink text-center leading-tight">{h.short ?? h.title}</span>
+              <span className="text-[12px] text-ink-muted">{h.private ? 'פרטי' : h.done ? 'הושלם' : `${Math.min(h.value, h.needed)}/${h.needed}`}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" onClick={onEditHabits} className="w-full mt-3 min-h-[48px] rounded-[18px] border-2 border-line text-ink text-[15px] font-bold" data-testid="edit-habits">
+          שינוי ההרגלים שלי
+        </button>
+        <p className="text-[12px] text-ink-muted text-center mt-3">תחומים עונתיים, כמו חנוכה, מופיעים כשהם רלוונטיים.</p>
+      </div>
+    </div>
   );
 }
