@@ -63,8 +63,10 @@ export function daysWith(logs: ActivityLog[], predicate: (log: ActivityLog) => b
 
 /**
  * Levels (owner's decision 02.12.2026: "there is always room to grow"). The first ten thresholds are
- * unchanged (history and legacyPoints keep their level); after 75,000 points every further 25,000
- * points is another level, with no end. The names describe the stage of the routine, never the person.
+ * unchanged (history and legacyPoints keep their level, nobody drops a level); after 75,000 points
+ * every level needs 5,000 more points than the one before it (25,000, 30,000, 35,000 …), with no end –
+ * points keep coming with every entry, but the next level is never quick (owner, 02.12.2026). The
+ * names describe the stage of the routine, never the person.
  */
 export const LEVELS: Array<{ level: number; name: string; min: number }> = [
   { level: 1, name: 'התחלה', min: 0 },
@@ -78,8 +80,9 @@ export const LEVELS: Array<{ level: number; name: string; min: number }> = [
   { level: 9, name: 'התמדה עמוקה', min: 50000 },
   { level: 10, name: 'נר תמיד', min: 75000 },
 ];
-/** Size of every level after the last named threshold. */
+/** Size of the first level after the last named threshold, and how much each next one grows. */
 export const LEVEL_STEP_AFTER_TOP = 25000;
+export const LEVEL_STEP_GROWTH = 5000;
 
 export type LevelInfo = {
   level: number;
@@ -101,7 +104,9 @@ export type LevelInfo = {
 function levelStart(level: number): number {
   const named = LEVELS[level - 1];
   if (named) return named.min;
-  return LEVELS[LEVELS.length - 1]!.min + (level - LEVELS.length) * LEVEL_STEP_AFTER_TOP;
+  // k levels past the top: k steps of 25,000, 30,000, … = 25,000k + 5,000·k(k−1)/2.
+  const k = level - LEVELS.length;
+  return LEVELS[LEVELS.length - 1]!.min + LEVEL_STEP_AFTER_TOP * k + (LEVEL_STEP_GROWTH * k * (k - 1)) / 2;
 }
 
 export function levelName(level: number): string {
@@ -114,8 +119,10 @@ export function levelInfo(points: number): LevelInfo {
   const safe = Math.max(0, Math.floor(Number.isFinite(points) ? points : 0));
   const top = LEVELS[LEVELS.length - 1]!;
   let level = 1;
-  if (safe >= top.min) level = LEVELS.length + Math.floor((safe - top.min) / LEVEL_STEP_AFTER_TOP);
-  else LEVELS.forEach((l) => { if (safe >= l.min) level = l.level; });
+  if (safe >= top.min) {
+    level = LEVELS.length;
+    while (levelStart(level + 1) <= safe) level += 1;
+  } else LEVELS.forEach((l) => { if (safe >= l.min) level = l.level; });
   const start = levelStart(level);
   const end = levelStart(level + 1);
   return {
