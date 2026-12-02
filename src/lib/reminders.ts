@@ -22,6 +22,26 @@ export type ReminderPrefs = { enabled: boolean; time: string; decidedAt?: number
 export const DEFAULT_REMINDER_TIME = '20:00';
 export const QUIET_HOURS = { from: '22:00', to: '07:00' } as const;
 export const REMINDER_TEXT = { title: 'מצוות פלוס', body: 'תזכורת יומית: זמן טוב לצעד הבא שלך' } as const;
+
+/**
+ * The wording the user chose (design v2.1): plain, warm – with "צדיק" / "צדקת" by the profile the
+ * user filled in themself (never guessed) – or short. Every style is still generic: nothing about
+ * what the user does, no counts, no name – it shows on the lock screen.
+ */
+export type ReminderStyle = 'plain' | 'warm' | 'short';
+export const REMINDER_STYLES: Array<{ value: ReminderStyle; label: string }> = [
+  { value: 'plain', label: 'רגיל' },
+  { value: 'warm', label: 'חם' },
+  { value: 'short', label: 'קצר' },
+];
+export function reminderText(style: ReminderStyle | undefined, gender: 'male' | 'female' | undefined): { title: string; body: string } {
+  if (style === 'warm') {
+    const who = gender === 'female' ? 'צדקת' : gender === 'male' ? 'צדיק' : 'צדיק/ה';
+    return { title: REMINDER_TEXT.title, body: `${who}, הצעד הבא שלך מחכה לך היום` };
+  }
+  if (style === 'short') return { title: REMINDER_TEXT.title, body: 'הצעד הבא שלך מחכה' };
+  return { ...REMINDER_TEXT };
+}
 /** How many days ahead are kept on the phone (re-planned on every opening of the app). */
 export const PLAN_DAYS = 7;
 

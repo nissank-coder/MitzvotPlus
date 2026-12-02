@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getRestWindow } from '../lib/jewishCalendar';
-import { planReminders } from '../lib/reminders';
+import { planReminders, reminderText } from '../lib/reminders';
 import { useAppStore } from '../store/AppStore';
 import { applyReminders, cancelReminders, onReminderTap, reminderPermission, remindersAvailable } from './reminders';
 
@@ -43,9 +43,9 @@ export function useReminders(openToday: () => void) {
         isRestAt: (at) => getRestWindow(at, city).active,
       });
       if (n !== run.current) return; // a newer plan is on its way
-      await applyReminders(plan).catch(() => undefined);
+      await applyReminders(plan, reminderText(state.settings.reminderStyle, state.profile.gender)).catch(() => undefined);
     })();
-  }, [hydrated, space, state.onboarded, prefs?.enabled, prefs?.time, derived.todayKey, recordedToday, city, state.goalHistory, wake]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hydrated, space, state.onboarded, prefs?.enabled, prefs?.time, derived.todayKey, recordedToday, city, state.goalHistory, wake, state.settings.reminderStyle, state.profile.gender]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Another account (or none) is on screen: nothing of the previous one may stay scheduled.
   useEffect(() => () => void cancelReminders(), [space]);

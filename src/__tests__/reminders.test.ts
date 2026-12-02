@@ -57,3 +57,19 @@ describe('daily reminder plan', () => {
     expect(`${REMINDER_TEXT.title} ${REMINDER_TEXT.body}`).not.toMatch(/תפילין|ברכ|תפיל|לימוד|\d/);
   });
 });
+
+import { reminderText as styleText } from '../lib/reminders';
+describe('reminder wording (design v2.1)', () => {
+  it('warm uses the gender the user chose, never a guess; every style stays generic', () => {
+    expect(styleText('warm', 'male').body).toMatch(/^צדיק,/);
+    expect(styleText('warm', 'female').body).toMatch(/^צדקת,/);
+    expect(styleText('warm', undefined).body).toMatch(/^צדיק\/ה,/);
+    expect(styleText(undefined, 'male').body).toBe('תזכורת יומית: זמן טוב לצעד הבא שלך');
+    for (const s of ['plain', 'warm', 'short'] as const)
+      for (const g of ['male', 'female'] as const) {
+        const t = styleText(s, g);
+        expect(t.title).toBe('מצוות פלוס');
+        expect(t.body).not.toMatch(/\d|תפיל|ברכ|תהילים|צדקה |לשון|לימוד/);
+      }
+  });
+});

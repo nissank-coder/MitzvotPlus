@@ -46,7 +46,7 @@ export async function cancelReminders(): Promise<void> {
 }
 
 /** Replaces what is waiting on the phone with `plan` (an empty plan just cancels). */
-export async function applyReminders(plan: PlannedReminder[]): Promise<void> {
+export async function applyReminders(plan: PlannedReminder[], text: { title: string; body: string } = REMINDER_TEXT): Promise<void> {
   if (!remindersAvailable()) return;
   await cancelReminders();
   if (!plan.length) return;
@@ -54,8 +54,8 @@ export async function applyReminders(plan: PlannedReminder[]): Promise<void> {
   await ln.schedule({
     notifications: plan.map((r) => ({
       id: r.id,
-      title: REMINDER_TEXT.title,
-      body: REMINDER_TEXT.body,
+      title: text.title,
+      body: text.body,
       schedule: { at: r.at, allowWhileIdle: false },
       isExactNotification: false,
       // iOS / Android lock screens: a generic text only; nothing about what the user does.

@@ -8,7 +8,9 @@ import { ModalLayer } from '../components/Modal';
 import { ProfileFields } from '../components/ProfileFields';
 import { COMMUNITY_ENABLED, DEMO_CONTENT } from '../config/features';
 import { REFUSED_TEXT, useReminderControl } from '../components/ReminderOffer';
-import { REMINDER_TIMES } from '../lib/reminders';
+import { REMINDER_STYLES, REMINDER_TIMES, ReminderStyle, reminderText } from '../lib/reminders';
+import { Segmented } from '../components/Segmented';
+import { ILL } from '../lib/illustrations';
 import { hebrewYear } from '../lib/dates';
 import { useAppStore } from '../store/AppStore';
 import { BUILD_INFO } from '../config/buildInfo';
@@ -251,12 +253,35 @@ function ReminderRow() {
           </select>
         </label>
       ) : null}
+      {c.available && c.enabled ? <ReminderStyleRow /> : null}
       {c.refused ? (
         <p dir="rtl" className="text-[13px] text-ink-muted py-2" data-testid="reminder-refused">
           {REFUSED_TEXT}
         </p>
       ) : null}
     </>
+  );
+}
+
+/** Wording of the reminder (design v2.1), with a preview of how it will look. */
+function ReminderStyleRow() {
+  const { state, updateSettings } = useAppStore();
+  const style = state.settings.reminderStyle ?? 'plain';
+  const preview = reminderText(style, state.profile.gender);
+  return (
+    <div dir="rtl" className="flex flex-col gap-2 py-2 border-b border-line">
+      <span className="text-[14px] text-ink">סגנון פנייה</span>
+      <Segmented label="סגנון פנייה" value={style} options={REMINDER_STYLES} onChange={(v) => updateSettings({ reminderStyle: v as ReminderStyle })} />
+      <span className="text-[13px] text-ink-muted">כך זה ייראה</span>
+      <div className="rounded-[16px] bg-canvas border border-line p-3 flex flex-row items-start gap-2.5" data-testid="reminder-preview">
+        <img src={ILL.logo} alt="" className="w-8 h-8" />
+        <span className="flex flex-col">
+          <span className="text-[13px] font-bold text-ink">{preview.title}</span>
+          <span className="text-[14px] text-ink">{preview.body}</span>
+        </span>
+      </div>
+      <span className="text-[12px] text-ink-muted">לא נשלחת תזכורת על משהו שכבר סימנת היום, ולא בשבת ובחג. במסך הנעילה מופיע טקסט כללי בלבד.</span>
+    </div>
   );
 }
 
