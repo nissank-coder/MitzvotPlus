@@ -113,7 +113,7 @@ try {
   await step('Friends tab: the table is offered, nothing is shared before an explicit join', async () => {
     await A.p.click('[data-testid="tab-friends"]');
     await pause(3000);
-  }, async () => (await visible(A, '[data-testid="leaderboard-join"]')) && /לא מה עשית/.test(await text(A, '[data-testid="leaderboard-intro"]')));
+  }, async () => (await visible(A, '[data-testid="leaderboard-join"]')) && /לא מה נעשה/.test(await text(A, '[data-testid="leaderboard-intro"]')));
 
   await step('A joins: A and B (who joined from another device) are in the table, by days only', async () => {
     await A.p.click('[data-testid="leaderboard-join"]');

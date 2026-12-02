@@ -126,7 +126,7 @@ export default function LeaderboardScreen({ onOpenProfile, onOpenTogether }: { o
   if (board.state === 'not_joined')
     return intro(
       'טבלת הצדיקים',
-      'מי השתתף ביותר ימים: אתה וחברים שהצטרפו לטבלה. בכל יום שבו עשית משהו, נוגעים ב"השתתפתי היום". בטבלה רואים רק את שם התצוגה ומספר הימים, לא מה עשית. אפשר לצאת בכל רגע, והימים יימחקו.',
+      'מי השתתף ביותר ימים – החשבון שלך וחברים שהצטרפו לטבלה. ביום שבו השתתפת, נוגעים ב"השתתפתי היום". בטבלה רואים רק שם תצוגה ומספר ימים, לא מה נעשה. אפשר לצאת בכל רגע, והימים יימחקו.',
       <button type="button" disabled={busy} onClick={() => act(() => together!.setLeaderboard(true))} className="min-h-[50px] px-6 rounded-[18px] bg-brand text-white text-[16px] font-bold" data-testid="leaderboard-join">
         הצטרפות לטבלה
       </button>,

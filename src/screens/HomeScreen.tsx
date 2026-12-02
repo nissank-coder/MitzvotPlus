@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
 import { LevelBar } from '../components/LevelBar';
 import { HabitRoller } from '../components/HabitRoller';
+import { ILL } from '../lib/illustrations';
 import { TopBar } from '../components/TopBar';
 import { encouragement, habitAdvances } from '../lib/encourage';
 import { BackfillSheet } from '../components/BackfillSheet';
@@ -177,6 +178,12 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
             <span className="sr-only" data-testid="hero-partial">
               בדרך: {partialPhrase(inProgress)}
             </span>
+          ) : null}
+          {habits.length === 0 ? (
+            <Surface as="section" aria-label="היעד שלי היום" className="p-4 flex flex-row items-center gap-3 rounded-[22px]" data-testid="home-no-daily">
+              <img src={ILL.sun} alt="" className="w-12 h-12" />
+              <span className="flex-1 text-[16px] font-bold text-ink">{headline}</span>
+            </Surface>
           ) : null}
           <HabitRoller
             habits={habits.map((h) => ({ id: h.sel.id, title: h.title, value: h.value, needed: h.needed, done: h.done }))}

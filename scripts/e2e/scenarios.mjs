@@ -47,7 +47,15 @@ await p.addInitScript({ path: join(here, 'fakedate.js') });
 const shot = async (name) => SHOTS && p.screenshot({ path: join(SHOTS, `${name}.png`) });
 const text = async (sel) => (await p.locator(sel).first().innerText({ timeout: 3000 }).catch(() => '')).replace(/\s+/g, ' ').trim();
 const count = (sel) => p.locator(sel).count();
-const tab = (label) => p.locator('nav button', { hasText: label }).click();
+// Redesign (02.12.2026): five tabs; "אתגרים" (was "מסלולים") lives inside "ההתקדמות שלי"; "אני" is the figure in the corner.
+const tab = async (label) => {
+  if (label === 'אני') return p.click('[data-testid="avatar"]');
+  if (label === 'מסלולים') {
+    await p.click('[data-testid="tab-progress"]');
+    return p.click('[data-testid="seg-tracks"]');
+  }
+  return p.locator('nav button', { hasText: label === 'התקדמות' ? 'ההתקדמות שלי' : label }).click();
+};
 const toast = () => text('[role=status]');
 const settle = () => p.waitForTimeout(700);
 const fresh = async (state) => {
@@ -194,7 +202,7 @@ try {
   // 7b. Design round 1 – the add sheet: exact names, one detail step for prayers, one tap = one entry
   await tab('היום');
   await settle();
-  await p.click('[aria-label="הוספת פעולה"]');
+  await p.click('[data-testid="quick-add-fab"]');
   const tileNames = await p.locator('[role=dialog] section button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? ''));
   check(['שחרית', 'מנחה', 'ערבית', 'הנחת תפילין', 'אמירת תהילים', 'ברכה', 'ברכת המזון'].every((n) => tileNames.includes(n)), '7b: the add sheet names every action', JSON.stringify(tileNames));
   check(!tileNames.includes('תפילה') && !tileNames.includes('ברכות'), '7b: no tile is named by its category ("תפילה" / "ברכות")');
@@ -215,10 +223,15 @@ try {
   check(entriesUndo === entriesBefore, '7b: and from the stored log');
 
   // 8. Navigation and reset
-  for (const t of ['התקדמות', 'מסלולים', 'אני', 'היום']) {
+  for (const t of ['היום', 'סידור ולימוד', 'לוח שנה', 'ההתקדמות שלי', 'חברים']) {
     await tab(t);
     check((await count(`nav button[aria-current=page]:has-text("${t}")`)) === 1, `8: tab ${t} opens`);
   }
+  await tab('אני');
+  check((await count('[data-testid="profile-avatar"]')) === 1 && (await count('[data-testid="quick-add-fab"]')) === 0, '8: the figure in the corner opens the personal area (no + there)');
+  await tab('היום');
+  await settle();
+  check((await count('[data-testid="quick-add-fab"]')) === 1 && (await count('[data-testid="habit-roller"], section[aria-label="היעד שלי היום"]')) === 1, '8: home – the habit roller (or the daily-goal card before habits are chosen) and the floating +');
   await tab('אני');
   check((await text('[data-testid=build-fingerprint]')).length === 12, '8: build fingerprint shown');
   await p.click('text=מחיקת כל הנתונים');

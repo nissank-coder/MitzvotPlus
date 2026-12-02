@@ -74,20 +74,23 @@ try {
     const { p, ctx } = await open(join(base(), 'C04'));
     const level = await text(p, '[data-testid="home-level"]');
     check(/רמת התמדה 3/.test(level) && /עוד 1,200 נקודות לרמה הבאה/.test(level), '2,300 points: "רמת התמדה 3", "עוד 1,200 נקודות לרמה הבאה"', level);
-    check(!/דרגה|נאמן|משתדל/.test(await p.locator('main').innerText()), 'no second level term, no level name about the person on home');
+    const lname = await text(p, '[data-testid="level-name"]');
+    check(lname === 'בונים שגרה' && !/דרגה|נאמן|משתדל|עובד ה/.test(await p.locator('main').innerText()), 'one level term; the level name is the stage of the routine ("בונים שגרה"), never about the person', lname);
     const aria = await p.locator('[data-testid="home-level"] [role="progressbar"], [data-testid="home-level"] [aria-valuenow]').first().getAttribute('aria-label').catch(() => '');
     check(/800 מתוך 2000/.test(aria ?? ''), 'the bar is the way inside level 3: 800 of 2,000 (accessible label)', aria ?? '');
     const order = await p.evaluate(() => {
       const y = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? -1;
-      return [y('[data-testid="home-level"]'), y('section[aria-label="היעד שלי היום"]')];
+      return [y('[data-testid="home-level"]'), y('[data-testid="habit-roller"]')];
     });
-    check(order[0] >= 0 && order[0] < order[1], 'order: personal progress, then the recommended step');
+    check(order[0] >= 0 && order[0] < order[1], 'order: personal progress, then the habit roller (redesign)');
+    const center = await p.locator('[data-testid="roller-center"]').getAttribute('aria-label');
+    check(/^לימוד יומי/.test(center ?? ''), 'the roller starts on the recommended step (the habit that moves the active challenge)', center ?? '');
     check(!(await p.locator('[data-testid="reminder-offer"]').count()), 'web: no reminder offer (nothing can be delivered)');
     await shot(p, '01-home-level');
 
     // 2. Record the next step: the message names the challenge it moved and the real points; the bar rises.
     const before = await pointsLeft(p);
-    await p.locator('button[aria-label^="הצעד הבא"]').click();
+    await p.locator('[data-testid="roller-record"]').click();
     await p.waitForTimeout(700);
     const toast = await p.locator('[role="status"]').filter({ hasText: 'נקודות' }).first().innerText().catch(() => '');
     const gained = Number((/נוספו (\d+) נקודות/.exec(toast) ?? [])[1]);
@@ -121,7 +124,7 @@ try {
   // 5. Progress: the same calculation, with the total and the explanation.
   {
     const { p, ctx } = await open(base());
-    await p.click('[aria-label="התקדמות"]');
+    await p.click('[data-testid="tab-progress"]');
     await p.waitForTimeout(600);
     const card = await text(p, '[data-testid="progress-level"]');
     check(/רמת התמדה 3/.test(card) && /סך הכול 2,300 נקודות/.test(card) && /800 מתוך 2,000 נקודות בדרך לרמה 4/.test(card) && /עוד 1,200/.test(card), 'progress screen: same level, total 2,300, 800 of 2,000 on the way to level 4', card);
@@ -129,18 +132,19 @@ try {
     await ctx.close();
   }
 
-  // 6. Top level: no "עוד 0".
+  // 6. No top level any more (owner, 02.12.2026: always room to grow) – never "עוד 0".
   {
     const { p, ctx } = await open(base(80000));
     const level = await text(p, '[data-testid="home-level"]');
-    check(/השלמת את כל הרמות/.test(level) && !/עוד 0/.test(level), 'top level: "השלמת את כל הרמות", never "עוד 0"', level);
+    check(/רמת התמדה 10/.test(level) && /נר תמיד/.test(level) && /עוד 20,000 נקודות לרמה הבאה/.test(level) && !/עוד 0/.test(level), '80,000 points: level 10 "נר תמיד", 20,000 more to level 11 – growth goes on', level);
     await ctx.close();
   }
 
   // 7. The catalog: by topic, at most three suggestions, "הצעה אחרת", no group placeholder.
   {
     const { p, ctx } = await open(add(base(), 'torahStudy', '2026-12-01', NOW - DAY));
-    await p.click('[aria-label="מסלולים"]');
+    await p.click('[data-testid="tab-progress"]');
+    await p.click('[data-testid="seg-tracks"]');
     await p.waitForTimeout(700);
     const firstSet = await p.locator('[data-testid="challenge-suggested"]').allInnerTexts();
     check(firstSet.length >= 1 && firstSet.length <= 3, `at most three suggestions (${firstSet.length})`);
@@ -159,7 +163,7 @@ try {
   // 8. Reminders on the web: said honestly, no switch that does nothing, no permission prompt.
   {
     const { p, ctx } = await open(base());
-    await p.click('[aria-label="אני"]');
+    await p.click('[data-testid="avatar"]');
     await p.waitForTimeout(600);
     const row = await p.locator('text=תזכורת יומית').first().locator('xpath=ancestor::*[self::div or self::button][1]').innerText().catch(() => '');
     check(/זמין באפליקציה בטלפון/.test(row), 'profile: "תזכורת יומית – זמין באפליקציה בטלפון"', row);

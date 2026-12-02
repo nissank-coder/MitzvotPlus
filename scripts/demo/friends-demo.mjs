@@ -116,7 +116,7 @@ const visible = (u, sel) => u.p.locator(sel).first().isVisible().catch(() => fal
 const text = (u, sel) => u.p.locator(sel).first().innerText().catch(() => '');
 
 async function onboard(u, name, ashkenaz) {
-  await u.p.locator('#onboarding-name, [aria-label="אני"]').first().waitFor({ timeout: 30000 });
+  await u.p.locator('#onboarding-name, [data-testid="avatar"]').first().waitFor({ timeout: 30000 });
   if (!(await visible(u, '#onboarding-name'))) return;
   await u.p.fill('#onboarding-name', name);
   await u.p.click('text=המשך');
@@ -128,7 +128,7 @@ async function onboard(u, name, ashkenaz) {
   await pause(600);
 }
 async function signIn(u, who) {
-  await u.p.click('[aria-label="אני"]');
+  await u.p.click('[data-testid="avatar"]');
   await u.p.locator('[data-testid="password-signin"]').scrollIntoViewIfNeeded();
   await u.p.fill('input[aria-label="דוא״ל חשבון בדיקה"]', testers[who].email);
   await u.p.fill('input[aria-label="סיסמת חשבון בדיקה"]', testers[who].password);
@@ -136,9 +136,10 @@ async function signIn(u, who) {
   const asked = await u.p.locator('#onboarding-name').waitFor({ timeout: 20000 }).then(() => true, () => false);
   if (asked) await onboard(u, who === 'a' ? 'אבי' : 'בתיה', who === 'a');
 }
+// Redesign (02.12.2026): "לומדים יחד" is in the Friends tab, beside טבלת הצדיקים.
 async function openTogether(u) {
-  await u.p.click('[aria-label="מסלולים"]');
-  await u.p.click('[data-testid="together-entry"]');
+  await u.p.click('[data-testid="tab-friends"]');
+  await u.p.click('[data-testid="seg-together"]');
   await pause(2000);
 }
 
