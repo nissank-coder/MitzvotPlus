@@ -16,6 +16,7 @@ import { formatTime } from '../lib/dates';
 import { habitById, recordPlan } from '../lib/habits';
 import { useAppStore } from '../store/AppStore';
 import { partialPhrase } from '../store/feedback';
+import { ReminderOffer } from '../components/ReminderOffer';
 import { ds } from '../theme';
 import { FeatureKey } from '../types';
 
@@ -249,6 +250,7 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
 
       {/* 2b. Learning together – the leading item with a friend, before the long lists (review 02.12, §3) */}
       {socialCard}
+      <ReminderOffer />
 
       {/* 3. Direct access, on the first screen: blessings, learning / Dvar Torah, the speech guard */}
       <section aria-label="גישה מהירה" className="flex flex-col gap-2.5">

@@ -31,8 +31,10 @@ export const SOCIAL_ENABLED: boolean =
  */
 export const SYNC_ENABLED = false;
 
-/** Reminders / notifications (D12). Off: there is no delivery mechanism, so no toggle is shown. */
-export const NOTIFICATIONS_ENABLED = false;
+/**
+ * Reminders (D12): a local daily reminder with its own consent – src/lib/reminders.ts. Push from a
+ * server is still not built. The legacy `settings.notifications` flag is not consent.
+ */
 
 /**
  * Encrypted database (round 11 §2): off until the owner decides D11. Turning it on also needs

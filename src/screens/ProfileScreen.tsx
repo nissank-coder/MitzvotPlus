@@ -5,7 +5,9 @@ import { Card } from '../components/Card';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModalLayer } from '../components/Modal';
 import { ProfileFields } from '../components/ProfileFields';
-import { COMMUNITY_ENABLED, DEMO_CONTENT, NOTIFICATIONS_ENABLED } from '../config/features';
+import { COMMUNITY_ENABLED, DEMO_CONTENT } from '../config/features';
+import { REFUSED_TEXT, useReminderControl } from '../components/ReminderOffer';
+import { REMINDER_TIMES } from '../lib/reminders';
 import { hebrewYear } from '../lib/dates';
 import { useAppStore } from '../store/AppStore';
 import { BUILD_INFO } from '../config/buildInfo';
@@ -74,16 +76,7 @@ export function ProfileScreen() {
         הגדרות
       </p>
       <Card className="px-4 mb-5">
-        {/* Hidden until reminders exist (D12): a toggle that does nothing would mislead. */}
-        {NOTIFICATIONS_ENABLED ? (
-        <SettingRow icon="bell" title="תזכורות יומיות" subtitle="יעדים, לימוד וברכות">
-          <ToggleSwitch
-            checked={state.settings.notifications}
-            onChange={(notifications) => updateSettings({ notifications })}
-            label="תזכורות יומיות"
-          />
-        </SettingRow>
-        ) : null}
+        <ReminderRow />
         {/* Only meaningful with a community (D09). */}
         {COMMUNITY_ENABLED ? (
         <SettingRow icon="lock" title="פרופיל פרטי" subtitle="הדירוג מוצג בשם פרטי בלבד">
@@ -226,6 +219,43 @@ export function ProfileScreen() {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * The daily reminder (review 02.12.2026, §D): off until the user turns it on; the permission is
+ * asked at that moment. Where it cannot be delivered (the web) the row says so and stays off.
+ */
+function ReminderRow() {
+  const c = useReminderControl();
+  const subtitle = !c.available
+    ? 'זמין באפליקציה בטלפון'
+    : c.enabled
+      ? `פעם ביום ב-${c.prefs!.time}, רק אם עוד לא נרשם דבר. לא בשבת ובחג`
+      : 'כבויה. תזכורת אחת ביום לכל היותר';
+  return (
+    <>
+      <SettingRow icon="bell" title="תזכורת יומית" subtitle={subtitle}>
+        {c.available ? <ToggleSwitch checked={c.enabled} onChange={(on) => (on ? void c.enable() : c.disable())} label="תזכורת יומית" /> : null}
+      </SettingRow>
+      {c.available && c.enabled ? (
+        <label dir="rtl" className="flex flex-row items-center justify-between gap-3 py-2 text-[14px] text-ink border-b border-line">
+          <span>שעת התזכורת</span>
+          <select value={c.prefs!.time} onChange={(e) => c.setTime(e.target.value)} className="min-h-[44px] rounded-xl border border-line bg-surface px-3 text-[15px]" data-testid="reminder-time">
+            {REMINDER_TIMES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {c.refused ? (
+        <p dir="rtl" className="text-[13px] text-ink-muted py-2" data-testid="reminder-refused">
+          {REFUSED_TEXT}
+        </p>
+      ) : null}
+    </>
   );
 }
 

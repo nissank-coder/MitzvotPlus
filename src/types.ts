@@ -158,8 +158,11 @@ export type ChallengeEnrollment = {
 export type Award = { achievementId: string; version: number; earnedAt: number; rulesVersion: string };
 
 export type AppSettings = {
+  /** Legacy (default true, never asked): NOT consent for reminders – see `reminder`. */
   notifications: boolean;
   privateProfile: boolean;
+  /** The daily reminder, only as the user set it (review 02.12.2026, §D). Absent: never decided. */
+  reminder?: { enabled: boolean; time: string; decidedAt?: number };
   /** Font size of prayer / Tehillim text (px). */
   readerFontSize?: number;
 };

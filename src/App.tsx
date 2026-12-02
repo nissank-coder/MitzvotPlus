@@ -19,6 +19,7 @@ import { ProfileScreen } from './screens/ProfileScreen';
 import { TorahScreen } from './screens/TorahScreen';
 import { FeatureKey, TabKey, TogetherTarget } from './types';
 import { useNativeShell } from './native/useNativeShell';
+import { useReminders } from './native/useReminders';
 
 // Loaded on demand: the learning schedules are the largest data in the bundle.
 const LearningScreen = lazy(() => import('./screens/LearningScreen').then((m) => ({ default: m.LearningScreen })));
@@ -118,6 +119,12 @@ function MitzvotApp() {
     },
     onBackground: () => void flush(),
     onForeground: refreshClock,
+  });
+
+  // A tap on the daily reminder opens the home screen; it records nothing.
+  useReminders(() => {
+    setQuickAddVisible(false);
+    selectTab('today');
   });
 
   const openProfile = () => selectTab('me');
