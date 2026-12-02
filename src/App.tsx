@@ -171,7 +171,7 @@ function MitzvotApp() {
         if (!TogetherScreen) break;
         return (
           <Suspense fallback={lazyFallback}>
-            <TogetherScreen {...common} target={togetherTargetOf(featureParam)} onOpenLearning={() => openFeature('learning')} />
+            <TogetherScreen {...common} target={togetherTargetOf(featureParam)} onOpenLearning={() => openFeature('learning')} onOpenTehillim={() => openFeature('tehillim')} />
           </Suspense>
         );
       case 'holidays':
@@ -224,7 +224,7 @@ function MitzvotApp() {
             together={
               TogetherScreen ? (
                 <Suspense fallback={lazyFallback}>
-                  <TogetherScreen onBack={() => selectTab('today')} onOpenProfile={openProfile} onOpenLearning={() => openFeature('learning')} />
+                  <TogetherScreen onBack={() => selectTab('today')} onOpenProfile={openProfile} onOpenLearning={() => openFeature('learning')} onOpenTehillim={() => openFeature('tehillim')} />
                 </Suspense>
               ) : null
             }

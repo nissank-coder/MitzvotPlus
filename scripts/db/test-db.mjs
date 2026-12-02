@@ -265,7 +265,7 @@ try {
   const fnPriv = async (role) => (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and has_function_privilege('${role}', p.oid, 'execute') order by 1`)).rows.map((r) => r.proname);
   check((await fnPriv('anon')).length === 0, '14: the anonymous role can call no function', (await fnPriv('anon')).join(','));
   // + learning together: create / preview / join an invitation, read, cheer, leave, another round.
-  const API = ['accept_friend_invite', 'backup_from_now', 'backup_state', 'block_user', 'cheer_together', 'create_challenge_invite', 'create_friend_invite', 'create_invite', 'delete_my_account', 'enable_social_backup', 'export_my_data', 'get_blessing_goals', 'give_kudos', 'give_learning_kudos', 'join_challenge_invite', 'leaderboard', 'leave_together', 'mark_cheers_seen', 'mark_participation', 'my_blocks', 'my_cheers', 'my_friends', 'my_together', 'preview_challenge_invite', 'preview_invite', 'pull_events', 'redeem_invite', 'rematch_together', 'remove_friend', 'set_backup_scope', 'set_blessing_goals', 'set_consent', 'set_leaderboard', 'set_share_learning', 'share_achievement', 'submit_events', 'submit_report', 'together_progress', 'unblock_user'];
+  const API = ['accept_friend_invite', 'add_group_invite', 'backup_from_now', 'backup_state', 'block_user', 'cheer_together', 'create_challenge_invite', 'create_friend_invite', 'create_group_challenge', 'create_invite', 'delete_my_account', 'enable_social_backup', 'export_my_data', 'get_blessing_goals', 'give_kudos', 'give_learning_kudos', 'join_challenge_invite', 'leaderboard', 'leave_together', 'mark_cheers_seen', 'mark_participation', 'my_blocks', 'my_cheers', 'my_friends', 'my_together', 'preview_challenge_invite', 'preview_invite', 'pull_events', 'redeem_invite', 'rematch_together', 'remove_friend', 'set_backup_scope', 'set_blessing_goals', 'set_consent', 'set_leaderboard', 'set_share_learning', 'share_achievement', 'start_group_challenge', 'submit_events', 'submit_report', 'together_progress', 'unblock_user'];
   check(JSON.stringify(await fnPriv('authenticated')) === JSON.stringify(API), '14: signed-in users can call exactly the API functions', (await fnPriv('authenticated')).join(','));
   const writes = (await db.query("select c.relname || ':' || string_agg(p, ',' order by p) w from pg_class c join pg_namespace n on n.oid = c.relnamespace cross join unnest(array['INSERT','UPDATE','DELETE']) p where n.nspname = 'public' and c.relkind = 'r' and (has_table_privilege('authenticated', c.oid, p) or (p <> 'DELETE' and has_any_column_privilege('authenticated', c.oid, p))) group by c.relname order by 1")).rows.map((r) => r.w);
   const WRITES = ['blocks:DELETE', 'friendships:DELETE', 'group_members:DELETE', 'groups:DELETE,INSERT,UPDATE', 'invites:DELETE', 'kudos:DELETE', 'profiles:UPDATE', 'shared_achievements:DELETE', 'social_profiles:DELETE,INSERT,UPDATE'];
@@ -777,6 +777,85 @@ try {
   check(Array.isArray(ex?.leaderboardDays) && ex.leaderboardDays.length === 1 && ex.profile?.leaderboard_opt_in === true, '23: the export holds the days and the choice');
   check(/undo|participated/.test(JSON.stringify(await q(LA, 'select public.mark_participation(false) r'))) && (await q(LA, "select public.leaderboard('week') r"))?.today === false, '23: "השתתפתי היום" can be undone');
   check((await as(null, "select public.leaderboard('week')")).error !== null, '23: the anonymous role cannot read the table');
+  }
+  {
+  // 24. Group challenges (up to 6) and "תהילים יחד" (owner's decision 02.12.2026).
+  const [GA, GB, GC, GD, GE] = [await newUser(), await newUser(), await newUser(), await newUser(), await newUser()];
+  const q = async (uid, sql, params = []) => (await as(uid, sql, params)).rows[0]?.r;
+  const qe = async (uid, sql, params = []) => (await as(uid, sql, params)).error ?? '';
+  for (const [u, n] of [[GA, 'אלה'], [GB, 'בועז'], [GC, 'גילה'], [GD, 'דוד'], [GE, 'הדס']]) await q(u, 'select public.enable_social_backup($1, true) r', [n]);
+  for (const other of [GB, GC, GD]) {
+    const fi = await q(GA, 'select public.create_friend_invite() r');
+    await q(other, 'select public.accept_friend_invite($1, true) r', [fi.code]);
+  }
+  check(/unavailable/.test(await qe(GA, "select public.create_group_challenge('tehillim-5-of-7', 'Asia/Jerusalem', $1) r", [[GB, GE]])), '24: a group invites friends only (E is not a friend)');
+  check(/bad_definition/.test(await qe(GA, "select public.create_group_challenge('tehillim-9-of-7', 'Asia/Jerusalem', $1) r", [[GB]])), '24: an unknown definition is refused');
+  const g = await q(GA, "select public.create_group_challenge('tehillim-5-of-7', 'Asia/Jerusalem', $1) r", [[GB, GC]]);
+  check(g?.invited === 2, '24: A creates a tehillim group and invites B and C', JSON.stringify(g));
+  let mb = await q(GB, 'select public.my_together() r');
+  const invB = mb?.invitations?.[0];
+  check(invB?.definition === 'tehillim-5-of-7' && invB.group === true && invB.inviter === 'אלה', '24: B sees the invitation, its kind and that it is a group', JSON.stringify(mb?.invitations));
+  const pv = await q(GB, 'select public.preview_invite($1) r', [invB.code]);
+  check(pv?.state === 'ok' && pv.target === 5 && pv.days === 7 && pv.group === true && pv.maxMembers === 6 && pv.members === 1, '24: the preview says 5 days in 7, a group of up to 6', JSON.stringify(pv));
+  check((await q(GD, 'select public.join_challenge_invite($1, true) r', [invB.code]))?.state === 'invalid', "24: D cannot use B's personal invitation");
+  check((await q(GB, 'select public.join_challenge_invite($1, true) r', [invB.code]))?.state === 'joined', '24: B joins');
+  let pr = await q(GA, 'select public.together_progress($1) r', [g.challengeId]);
+  check(pr?.state === 'pending' && pr.group === true && pr.members.length === 2, '24: a group does not start when the second member joins', JSON.stringify(pr));
+  check(/unavailable/.test(await qe(GB, 'select public.start_group_challenge($1) r', [g.challengeId])), '24: only the creator starts the group');
+  check(/unavailable/.test(await qe(GB, 'select public.add_group_invite($1) r', [g.challengeId])), '24: only the creator adds invitations');
+  const open = await q(GA, 'select public.add_group_invite($1) r', [g.challengeId]);
+  check(/^[A-HJ-NP-Z2-9]{8}$/.test(open?.code ?? ''), '24: the creator adds a code to send', JSON.stringify(open));
+  check((await q(GE, 'select public.join_challenge_invite($1, true) r', [open.code]))?.state === 'joined', '24: E joins by the code');
+  check((await q(GD, 'select public.join_challenge_invite($1, true) r', [open.code]))?.state === 'invalid', '24: a used code lets nobody else in');
+  // The group size: members + open invitations never pass 6.
+  const extra = [];
+  for (let i = 0; i < 4; i++) extra.push(await qe(GA, 'select public.add_group_invite($1) r', [g.challengeId]));
+  check(extra.filter((e) => e === '').length === 2 && /group_full/.test(extra[3]), '24: members and open invitations never exceed 6', JSON.stringify(extra));
+  // B leaves while pending: only B leaves.
+  await as(GB, 'select public.leave_together($1)', [g.challengeId]);
+  pr = await q(GA, 'select public.together_progress($1) r', [g.challengeId]);
+  check(pr?.state === 'pending' && pr.members.filter((m) => m.visibility !== 'left').length === 2, '24: a member who leaves a pending group does not cancel it', JSON.stringify(pr?.members));
+  const st = await q(GA, 'select public.start_group_challenge($1) r', [g.challengeId]);
+  check(st?.state === 'started', '24: the creator starts the group', JSON.stringify(st));
+  mb = await q(GA, 'select public.my_together() r');
+  const mine = mb?.challenges?.find((c) => c.id === g.challengeId);
+  check(mine?.state === 'active' && mine.invite === null && mine.group === true, '24: open invitations end when the group starts', JSON.stringify(mine));
+  check((await q(GC, 'select public.my_together() r'))?.invitations?.length === 0, "24: …C's unused invitation is gone too");
+  // Tehillim days: from backed-up tehillim entries only; a learning entry does not count.
+  const t0 = Date.now();
+  const dk = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(ms));
+  let se = reducer(createFreshState(t0), { type: 'addAction', payload: { key: 'tehillim', now: t0, dateKey: dk(t0) } });
+  se = reducer(se, { type: 'addAction', payload: { key: 'tehillim', now: t0 + 1, dateKey: dk(t0) } });
+  se = reducer(se, { type: 'addAction', payload: { key: 'torahStudy', now: t0 + 2, dateKey: dk(t0) } });
+  const sub = await submit(GE, eventsFrom(se, 'dev-ge'));
+  check(sub.rows.every((r) => r.outcome === 'accepted'), '24: E backs up two tehillim entries and a learning entry', JSON.stringify(sub.rows) + (sub.error ?? ''));
+  pr = await q(GA, 'select public.together_progress($1) r', [g.challengeId]);
+  const eRow = pr?.members?.find((m) => m.name === 'הדס');
+  check(eRow?.days === 1 && pr.members.find((m) => m.isMe)?.days === 0, '24: one tehillim day for E (two entries the same day), learning not counted', JSON.stringify(pr?.members));
+  check(!/torahStudy|tehillim"|chapter|T\d\d:\d\d/.test(JSON.stringify(pr.members)), '24: only the count is shared – no entry, chapter or time');
+  // Finished: a place among all the visible members.
+  await db.query("update public.together_challenges set start_date = current_date - 9, end_date = current_date - 3 where id = $1", [g.challengeId]);
+  await db.query("update public.activity_events set local_date = current_date - 5 where user_id = $1", [GE]);
+  const fa = await q(GA, 'select public.together_progress($1) r', [g.challengeId]);
+  const fe = await q(GE, 'select public.together_progress($1) r', [g.challengeId]);
+  check(fa?.state === 'finished' && fa.result.place === 2 && fa.result.of === 2 && fa.result.outcome === 'second', '24: A finishes second of two (B left, not counted)', JSON.stringify(fa?.result));
+  check(fe?.result?.place === 1 && fe.result.outcome === 'first' && fe.result.met === false, '24: E is first, and the goal (5 days) not met', JSON.stringify(fe?.result));
+  // Another round re-invites every member still in it.
+  const re = await q(GE, 'select public.rematch_together($1) r', [g.challengeId]);
+  check(re?.invited === 1, '24: another round invites the members still in the group', JSON.stringify(re));
+  check((await q(GA, 'select public.my_together() r'))?.invitations?.some((i) => i.group === true && i.inviter === 'הדס'), '24: …A sees the new group invitation');
+  // A pair still works as before, now also for tehillim.
+  const pi = await q(GA, "select public.create_challenge_invite('tehillim-5-of-7') r");
+  check((await q(GD, 'select public.join_challenge_invite($1, true) r', [pi.code]))?.state === 'joined' && (await q(GA, 'select public.together_progress($1) r', [pi.challengeId]))?.state === 'active', '24: a tehillim pair starts when the second joins');
+  // Blocking: nobody joins a group next to someone they blocked.
+  const g2 = await q(GA, "select public.create_group_challenge('learn-3-of-7', 'Asia/Jerusalem', $1) r", [[GB, GD]]);
+  await q(GB, 'select public.join_challenge_invite($1, true) r', [(await q(GB, 'select public.my_together() r')).invitations.find((i) => i.inviter === 'אלה' && i.definition === 'learn-3-of-7').code]);
+  await as(GD, 'select public.block_user($1)', [GB]);
+  check(!(await q(GD, 'select public.my_together() r'))?.invitations?.some((i) => i.definition === 'learn-3-of-7'), '24: a group with someone D blocked is not offered to D');
+  // The creator leaving a pending group cancels it.
+  await as(GA, 'select public.leave_together($1)', [g2.challengeId]);
+  check(!(await q(GB, 'select public.my_together() r'))?.challenges?.some((c) => c.id === g2.challengeId), '24: the creator leaving a pending group cancels it');
+  check((await as(null, "select public.create_group_challenge('learn-3-of-7')")).error !== null, '24: the anonymous role cannot create a group');
   }
   await c1.end();
   await c2.end();

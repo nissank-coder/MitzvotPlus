@@ -5,11 +5,16 @@ import {
   Blocked,
   ChallengePreview,
   cheerWord,
+  DEFINITION,
+  DEFINITIONS,
+  Definition,
+  defOf,
   extractCode,
   Friend,
   FriendLearning,
   FriendPreview,
   Friends,
+  GROUP_MAX,
   isCodeShape,
   learningTitle,
   localLearningDays,
@@ -17,6 +22,7 @@ import {
   Mine,
   MyChallenge,
   Progress,
+  TEHILLIM_DEFINITION,
   togetherApi,
   TogetherApi,
 } from '../backend/together';
@@ -47,11 +53,12 @@ import { ds } from '../theme';
  *  - Without a network the last confirmed state is shown (cached on the device), never "no challenge".
  *  - Reading never records: "ללימוד היום" opens the learning screen, where only "למדתי" records.
  */
-type Props = { onBack: () => void; onOpenProfile: () => void; onOpenLearning: () => void; target?: TogetherTarget };
+type Props = { onBack: () => void; onOpenProfile: () => void; onOpenLearning: () => void; onOpenTehillim?: () => void; target?: TogetherTarget };
 type Tab = 'challenges' | 'friends';
 type View =
   | { kind: 'hub' }
-  | { kind: 'invite'; code: string; expiresAt: string; purpose: 'challenge' | 'friend' | 'in-app'; friendName?: string }
+  | { kind: 'invite'; code: string; expiresAt: string; purpose: 'challenge' | 'friend' | 'in-app' | 'group'; friendName?: string; definition?: Definition; back?: string }
+  | { kind: 'new'; friendId?: string }
   | { kind: 'code' }
   | { kind: 'preview'; code: string; preview: ChallengePreview }
   | { kind: 'friend-preview'; code: string; preview: FriendPreview }
@@ -69,8 +76,10 @@ const ERRORS: Record<string, string> = {
   consent_required: 'צריך לאשר את השיתוף לפני שממשיכים.',
   not_authenticated: 'צריך להיכנס שוב לחשבון.',
   unavailable: 'אי אפשר לעשות את זה כרגע.',
+  group_full: 'הקבוצה מלאה: עד 6 משתתפים, כולל ההזמנות הפתוחות.',
 };
-const codeOf = (e: unknown) => (e as { code?: string })?.code ?? (/unavailable/.test(String((e as Error)?.message)) ? 'unavailable' : undefined);
+const codeOf = (e: unknown) =>
+  (e as { code?: string })?.code ?? (/group_full/.test(String((e as Error)?.message)) ? 'group_full' : /unavailable/.test(String((e as Error)?.message)) ? 'unavailable' : undefined);
 const errText = (e: unknown) => {
   const code = codeOf(e);
   return (code && ERRORS[code]) || 'משהו לא עבד. אפשר לנסות שוב.';
@@ -88,16 +97,26 @@ export function togetherRank(completed: number): string | null {
   return null;
 }
 
-/** The result in words. 0–0 is a tie by the rule, but said as it is (the test of 28.11). */
-export function outcomeText(result: { outcome: string } | null, mine: number, partnerName: string | undefined): string | null {
+/** The result in words. 0–0 is a tie by the rule, but said as it is (the test of 28.11). A group: the place. */
+export function outcomeText(
+  result: { outcome: string; place?: number; of?: number } | null,
+  mine: number,
+  partnerName: string | undefined,
+  definition: string = DEFINITION,
+): string | null {
   if (!result) return null;
-  if (result.outcome === 'first') return 'צברת יותר ימי לימוד הפעם';
-  if (result.outcome === 'tie') return mine === 0 ? 'הפעם אף אחד מכם לא רשם ימי לימוד באתגר' : 'שוויון – לשניכם אותו מספר ימי לימוד';
-  if (result.outcome === 'second') return `${partnerName ?? 'החבר'} צבר יותר ימי לימוד הפעם`;
+  const d = defOf(definition).days;
+  if (result.of && result.of > 2 && result.outcome !== 'alone') {
+    if (mine === 0 && result.outcome === 'tie') return `הפעם אף אחד בקבוצה לא רשם ${d} באתגר`;
+    return result.outcome === 'tie' ? `מקום ראשון במשותף מתוך ${result.of}` : `מקום ${result.place ?? '–'} מתוך ${result.of}`;
+  }
+  if (result.outcome === 'first') return `צברת יותר ${d} הפעם`;
+  if (result.outcome === 'tie') return mine === 0 ? `הפעם אף אחד מכם לא רשם ${d} באתגר` : `שוויון – לשניכם אותו מספר ${d}`;
+  if (result.outcome === 'second') return `${partnerName ?? 'החבר'} צבר יותר ${d} הפעם`;
   return 'האתגר הסתיים';
 }
 
-export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, target = { kind: 'hub' } }: Props) {
+export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, onOpenTehillim, target = { kind: 'hub' } }: Props) {
   const { state, space, runSync } = useAppStore();
   const word = cheerWord(state.profile.nusach);
   const tz = cityById(state.profile.cityId).tzid;
@@ -350,9 +369,9 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
     return page(
       <Surface className="p-5 flex flex-col gap-3">
         <IconBadge name="community" size={48} />
-        <h2 className="text-[19px] font-extrabold text-ink">אתגר לימוד פרטי – אתה וחבר</h2>
+        <h2 className="text-[19px] font-extrabold text-ink">אתגרים פרטיים עם חברים</h2>
         <p className="text-[15px] leading-6 text-ink">
-          מזמינים חבר אחד, כל אחד לומד בקצב שלו, ושניכם רואים כמה ימי לימוד כל אחד צבר. כדי להתחיל צריך {boot.state === 'signed-out' ? 'להיכנס לחשבון' : 'לפתוח את נתוני החשבון במכשיר'}.
+          לימוד או תהילים, עם חבר אחד או בקבוצה של עד 6. כל אחד בקצב שלו, ורואים רק כמה ימים כל אחד צבר. כדי להתחיל צריך {boot.state === 'signed-out' ? 'להיכנס לחשבון' : 'לפתוח את נתוני החשבון במכשיר'}.
         </p>
         <Button onClick={onOpenProfile} icon="user">
           {boot.state === 'signed-out' ? 'כניסה לחשבון' : 'פתיחת החשבון'}
@@ -378,7 +397,12 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
       );
     const me = p.members.find((m) => m.isMe)!;
     const partner = p.members.find((m) => !m.isMe);
-    const local = localLearningDays(state.logs, p.startDate, p.endDate, p.today);
+    const others = p.members.filter((m) => !m.isMe && m.visibility !== 'left');
+    const def = defOf(p.definition);
+    const group = Boolean(p.group);
+    const local = localLearningDays(state.logs, p.startDate, p.endDate, p.today, p.definition);
+    const myChallenge = mine?.challenges.find((c) => c.id === view.id);
+    const joined = p.members.filter((m) => m.visibility !== 'left').length;
     const confirmed = me.days ?? 0;
     const cheer = (to: Member) =>
       run(async () => {
@@ -389,23 +413,81 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
         setNotice(res === 'ok' || res === 'duplicate' ? `שלחת ${word} ל${to.name}` : res === 'already_today' ? `כבר שלחת ${word} היום` : 'אי אפשר לשלוח כרגע');
         await loadProgress(view.id);
       });
-    const outcome = outcomeText(p.result, confirmed, partner?.name);
+    const outcome = outcomeText(p.result, confirmed, partner?.name, p.definition);
+    const goTo = p.definition === TEHILLIM_DEFINITION && onOpenTehillim ? onOpenTehillim : onOpenLearning;
     return page(
       <>
         <Surface tone="brand" className="p-4 flex flex-col gap-2 rounded-[var(--radius-hero)]" data-testid="together-hero">
           <span className="text-[12px] font-bold text-on-brand-muted">
-            {p.state === 'finished' ? 'האתגר הסתיים' : p.state === 'pending' ? 'ממתין שהחבר יצטרף' : `יום ${dayIndex(p.startDate, p.today)} מתוך ${p.days} · ${fmt(p.startDate)}–${fmt(p.endDate)}`}
+            {def.title}
+            {group ? ' · קבוצה' : ''} ·{' '}
+            {p.state === 'finished'
+              ? 'האתגר הסתיים'
+              : p.state === 'pending'
+                ? group
+                  ? `ממתינים למשתתפים · ${joined} מתוך ${p.maxMembers ?? GROUP_MAX}`
+                  : 'ממתין שהחבר יצטרף'
+                : `יום ${dayIndex(p.startDate, p.today)} מתוך ${p.days} · ${fmt(p.startDate)}–${fmt(p.endDate)}`}
           </span>
           <span className="text-[19px] font-extrabold leading-snug" data-testid="together-headline">
-            {p.state === 'finished' ? outcome : partialText(confirmed, p.target)}
+            {p.state === 'finished'
+              ? outcome
+              : p.state === 'pending' && group
+                ? p.createdByMe
+                  ? joined >= 2
+                    ? 'אפשר להתחיל, או לחכות לעוד משתתפים'
+                    : 'מחכים שלפחות חבר אחד יצטרף'
+                  : 'מחכים שמי שיצר את הקבוצה יתחיל'
+                : partialText(confirmed, p.target, p.definition)}
           </span>
           {p.state === 'finished' ? (
-            <span className="text-[14px] text-on-brand-muted">{p.result?.met ? `הגעת ליעד: ${p.target} ימי לימוד ומעלה.` : `הפעם לא הגעת ל-${p.target} ימים – אפשר לנסות שוב.`}</span>
+            <span className="text-[14px] text-on-brand-muted">{p.result?.met ? `הגעת ליעד: ${p.target} ${def.days} ומעלה.` : `הפעם לא הגעת ל-${p.target} ימים – אפשר לנסות שוב.`}</span>
           ) : null}
         </Surface>
 
+        {p.state === 'pending' && group && p.createdByMe ? (
+          <Surface className="p-4 flex flex-col gap-2" aria-label="הקבוצה שלי" data-testid="together-group-pending">
+            {myChallenge?.pendingInvitees?.length ? (
+              <span className="text-[14px] text-ink">
+                הוזמנו ועוד לא ענו: <span className="font-bold">{myChallenge.pendingInvitees.join(', ')}</span>
+              </span>
+            ) : null}
+            <Button
+              icon="check"
+              disabled={busy || offline || joined < 2}
+              onClick={() =>
+                void run(async () => {
+                  const res = await r.together.startGroup(view.id);
+                  if (res.state !== 'started') return setError('כדי להתחיל צריך לפחות עוד משתתף אחד.');
+                  setNotice('הקבוצה התחילה. בהצלחה לכולם!');
+                  await loadProgress(view.id);
+                  await loadMine();
+                })
+              }
+              data-testid="together-group-start"
+            >
+              התחלה עכשיו
+            </Button>
+            <Button
+              variant="secondary"
+              icon="share"
+              disabled={busy || offline || joined >= (p.maxMembers ?? GROUP_MAX)}
+              onClick={() =>
+                void run(async () => {
+                  const inv = await r.together.addGroupInvite(view.id);
+                  setView({ kind: 'invite', code: inv.code, expiresAt: inv.expiresAt, purpose: 'group', definition: p.definition, back: view.id });
+                })
+              }
+              data-testid="together-group-code"
+            >
+              הזמנה בקוד לעוד משתתף
+            </Button>
+            <span className="text-[12px] text-ink-muted">עד {p.maxMembers ?? GROUP_MAX} משתתפים. קבוצה מלאה מתחילה מעצמה.</span>
+          </Surface>
+        ) : null}
+
         <Surface className="p-4 flex flex-col gap-4" aria-label="ההתקדמות המשותפת">
-          <SectionTitle title={`${p.target} ימי לימוד בתוך ${p.days} ימים`} />
+          <SectionTitle title={`${p.target} ${def.days} בתוך ${p.days} ימים`} />
           {p.members.map((m) => (
             <div key={m.userId} className="flex flex-col gap-1.5" data-testid={m.isMe ? 'together-me' : 'together-partner'}>
               <div className="flex flex-row items-baseline justify-between gap-2">
@@ -437,32 +519,39 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
             </div>
           ))}
           <p className="text-[12px] leading-5 text-ink-muted">
-            יום לימוד = יום שבו נרשם לימוד אחד לפחות. פתיחה וקריאה לא נרשמות – רק "למדתי". מי שצבר יותר ימים – ראשון; אותו מספר – שוויון. האתגר נסגר יום אחרי היום האחרון ({fmt(p.closesOn)}).
+            {def.one} = יום שבו נרשם "{def.recordWord}" אחד לפחות. פתיחה וקריאה לא נרשמות. {group ? 'הדירוג לפי מספר הימים; אותו מספר – אותו מקום.' : 'מי שצבר יותר ימים – ראשון; אותו מספר – שוויון.'}
+            {p.closesOn ? ` האתגר נסגר יום אחרי היום האחרון (${fmt(p.closesOn)}).` : ''}
           </p>
         </Surface>
 
         {p.state === 'active' ? (
           <div className="flex flex-col gap-2">
-            <Button onClick={onOpenLearning} icon="book">
-              ללימוד היום
+            <Button onClick={goTo} icon="book">
+              {def.go}
             </Button>
             <Button variant="ghost" icon="reset" disabled={busy} onClick={() => void run(() => loadProgress(view.id))}>
               רענון ההתקדמות
             </Button>
           </div>
         ) : null}
-        {p.state === 'finished' && partner && partner.visibility === 'visible' ? (
+        {p.state === 'finished' && others.some((m) => m.visibility === 'visible') ? (
           <Button
             icon="plus"
             disabled={busy || offline}
             onClick={() =>
               void run(async () => {
-                const inv = await r.together.rematch(view.id);
-                setView({ kind: 'invite', code: inv.code, expiresAt: inv.expiresAt, purpose: 'in-app', friendName: partner.name });
+                const res = await r.together.rematch(view.id);
+                if ('code' in res) setView({ kind: 'invite', code: res.code, expiresAt: res.expiresAt, purpose: 'in-app', friendName: partner?.name, definition: p.definition });
+                else {
+                  setNotice(`נשלחו הזמנות ל-${res.invited} ${res.invited === 1 ? 'משתתף' : 'משתתפים'}`);
+                  setView({ kind: 'challenge', id: res.challengeId });
+                  await loadMine();
+                }
               })
             }
+            data-testid="together-rematch"
           >
-            סיבוב נוסף עם {partner.name}
+            {group ? 'סיבוב נוסף עם הקבוצה' : `סיבוב נוסף עם ${partner?.name ?? 'החבר'}`}
           </Button>
         ) : null}
         {p.state !== 'finished' ? (
@@ -470,17 +559,23 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
             <Button variant="danger" size="sm" disabled={offline} onClick={() => setConfirm({ kind: 'leave' })}>
               עזיבת האתגר
             </Button>
-            {partner && partner.visibility !== 'left' ? (
-              <Button variant="danger" size="sm" disabled={offline} onClick={() => setConfirm({ kind: 'block', userId: partner.userId, name: partner.name })}>
-                חסימה
-              </Button>
-            ) : null}
+            {others
+              .filter((m) => m.visibility !== 'left')
+              .map((m) => (
+                <Button key={m.userId} variant="danger" size="sm" disabled={offline} onClick={() => setConfirm({ kind: 'block', userId: m.userId, name: m.name })}>
+                  {group ? `חסימת ${m.name}` : 'חסימה'}
+                </Button>
+              ))}
           </div>
         ) : null}
         <ConfirmDialog
           open={confirm?.kind === 'leave'}
           title="לעזוב את האתגר?"
-          message="ההתקדמות שלך לא תוצג יותר לחבר, ולא תוכל לחזור לאתגר הזה. הרישומים שלך נשארים אצלך."
+          message={
+            group && p.createdByMe && p.state === 'pending'
+              ? 'הקבוצה עוד לא התחילה, ולכן היא תבוטל לכולם. הרישומים שלך נשארים אצלך.'
+              : 'ההתקדמות שלך לא תוצג יותר לשאר המשתתפים, ולא תוכל לחזור לאתגר הזה. הרישומים שלך נשארים אצלך.'
+          }
           confirmLabel="עזיבה"
           cancelLabel="ביטול"
           destructive
@@ -518,16 +613,21 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
   /* ------------------------------ an invitation was created ------------------------------ */
   if (view.kind === 'invite') {
     // No numbers in the message besides the code itself, so a paste finds the code at once.
+    const idef = defOf(view.definition);
     const text =
       view.purpose === 'friend'
         ? `הזמנה להיות חברים ב"לומדים יחד" במצוות+. הקוד: ${view.code}`
-        : `הזמנה ל"לומדים יחד" במצוות+ – שלושה ימי לימוד בתוך שבוע. הקוד: ${view.code}`;
+        : view.definition === TEHILLIM_DEFINITION
+          ? `הזמנה ל"תהילים יחד" במצוות+ – חמישה ימי תהילים בתוך שבוע${view.purpose === 'group' ? ', בקבוצה' : ''}. הקוד: ${view.code}`
+          : `הזמנה ל"לומדים יחד" במצוות+ – שלושה ימי לימוד בתוך שבוע${view.purpose === 'group' ? ', בקבוצה' : ''}. הקוד: ${view.code}`;
     const intro =
       view.purpose === 'friend'
         ? 'שולחים את הקוד לחבר. אחרי שיאשר, תוכלו להזמין זה את זה לאתגר מתוך האפליקציה ולתת יישר כוח.'
         : view.purpose === 'in-app'
           ? `ההזמנה מחכה ל${view.friendName ?? 'חבר'} בתוך האפליקציה – אין צורך לשלוח קוד. אפשר לשלוח גם את הקוד:`
-          : 'שולחים לחבר את הקוד. רק מי שמקבל אותו יכול להצטרף.';
+          : view.purpose === 'group'
+            ? 'קוד לעוד משתתף אחד בקבוצה. כל קוד מצרף אדם אחד.'
+            : 'שולחים לחבר את הקוד. רק מי שמקבל אותו יכול להצטרף.';
     return page(
       <Surface className="p-5 flex flex-col gap-3 items-stretch">
         <span className="text-[14px] text-ink-muted" data-testid="together-invite-intro">
@@ -541,7 +641,7 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
           icon="share"
           onClick={() =>
             void (async () => {
-              const res = await shareText(view.purpose === 'friend' ? 'הזמנה להיות חברים' : 'הזמנה ל"לומדים יחד"', text);
+              const res = await shareText(view.purpose === 'friend' ? 'הזמנה להיות חברים' : `הזמנה ל"${idef.title}"`, text);
               if (res === 'shared') setNotice('נפתח שיתוף');
               else if (res === 'copied') setNotice('ההודעה הועתקה');
               else if (res === 'unavailable') setError('אין במכשיר אפשרות שיתוף. אפשר להעתיק את הקוד.');
@@ -563,10 +663,43 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
         >
           העתקת הקוד בלבד
         </Button>
+        {view.back ? (
+          <Button variant="ghost" size="sm" onClick={() => setView({ kind: 'challenge', id: view.back! })}>
+            חזרה לקבוצה
+          </Button>
+        ) : null}
       </Surface>,
       view.purpose === 'friend' ? 'הוספת חבר' : 'הזמנת חבר',
     );
   }
+
+  /* ------------------------------ a new challenge: what, and with whom ------------------------------ */
+  if (view.kind === 'new')
+    return page(
+      <NewChallengeView
+        friends={friends?.friends ?? []}
+        preselect={view.friendId}
+        busy={busy || offline}
+        onCreate={(definition, mode, ids) =>
+          void run(async () => {
+            if (mode === 'group') {
+              const g = await r.together.createGroup(definition, tz, ids);
+              setNotice(g.invited ? `נשלחו הזמנות ל-${g.invited} ${g.invited === 1 ? 'חבר' : 'חברים'}` : 'הקבוצה נוצרה. אפשר להזמין בקוד.');
+              setView({ kind: 'challenge', id: g.challengeId });
+            } else if (ids[0]) {
+              const inv = await r.together.inviteFriend(ids[0], tz, definition);
+              const name = friends?.friends.find((f) => f.userId === ids[0])?.name;
+              setView({ kind: 'invite', code: inv.code, expiresAt: inv.expiresAt, purpose: 'in-app', friendName: name, definition });
+            } else {
+              const inv = await r.together.createInvite(tz, definition);
+              setView({ kind: 'invite', code: inv.code, expiresAt: inv.expiresAt, purpose: 'challenge', definition });
+            }
+            await loadMine();
+          })
+        }
+      />,
+      'אתגר חדש',
+    );
 
   /* ------------------------------ entering a code / the terms ------------------------------ */
   if (view.kind === 'code')
@@ -674,7 +807,7 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
               {mine.invitations.map((i) => (
                 <div key={i.code} className="flex flex-row items-center gap-3" data-testid="together-invitation">
                   <span className="flex-1 text-[15px] text-ink">
-                    <span className="font-extrabold">{i.inviter}</span> {i.friend ? 'מזמין אותך לאתגר' : 'מזמין לסיבוב נוסף'}
+                    <span className="font-extrabold">{i.inviter}</span> {i.friend ? 'מזמין אותך' : 'מזמין לסיבוב נוסף'} ל"{defOf(i.definition).title}"{i.group ? ' בקבוצה' : ''}
                   </span>
                   <Button
                     size="sm"
@@ -709,29 +842,28 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
           {challenges.length ? (
             <section className="flex flex-col gap-3" aria-label="האתגרים שלי">
               {challenges.map((c) => (
-                <ChallengeCard key={c.id} c={c} onOpen={() => (c.state === 'pending' && c.invite ? setView({ kind: 'invite', code: c.invite.code, expiresAt: c.invite.expiresAt, purpose: 'challenge' }) : setView({ kind: 'challenge', id: c.id }))} />
+                <ChallengeCard
+                  key={c.id}
+                  c={c}
+                  onOpen={() =>
+                    c.state === 'pending' && c.invite && !c.group
+                      ? setView({ kind: 'invite', code: c.invite.code, expiresAt: c.invite.expiresAt, purpose: 'challenge', definition: c.definition })
+                      : setView({ kind: 'challenge', id: c.id })
+                  }
+                />
               ))}
             </section>
           ) : (
             <Surface tone="brand" className="p-4 flex flex-col gap-1 rounded-[var(--radius-hero)]">
               <span className="text-[12px] font-bold text-on-brand-muted">עוד אין אתגר</span>
-              <span className="text-[18px] font-extrabold">מזמינים חבר אחד ולומדים יחד שבוע</span>
-              <span className="text-[13px] text-on-brand-muted">3 ימי לימוד בתוך 7 ימים. כל אחד לומד מה שהוא רוצה.</span>
+              <span className="text-[18px] font-extrabold">מזמינים חבר או קבוצה לשבוע יחד</span>
+              <span className="text-[13px] text-on-brand-muted">לומדים יחד: 3 ימי לימוד בתוך 7. תהילים יחד: 5 ימי תהילים בתוך 7. עד 6 משתתפים.</span>
             </Surface>
           )}
 
           <div className="flex flex-col gap-2">
-            <Button
-              icon="plus"
-              disabled={busy || offline}
-              onClick={() =>
-                void run(async () => {
-                  const inv = await r.together.createInvite(tz);
-                  setView({ kind: 'invite', code: inv.code, expiresAt: inv.expiresAt, purpose: 'challenge' });
-                })
-              }
-            >
-              הזמנת חבר לאתגר
+            <Button icon="plus" disabled={busy || offline} onClick={() => setView({ kind: 'new' })} data-testid="together-new">
+              אתגר חדש
             </Button>
             <Button variant="secondary" disabled={offline} onClick={() => setView({ kind: 'code' })}>
               קיבלתי קוד
@@ -818,12 +950,7 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
                       size="sm"
                       icon="community"
                       disabled={busy || offline}
-                      onClick={() =>
-                        void run(async () => {
-                          const inv = await r.together.inviteFriend(f.userId, tz);
-                          setView({ kind: 'invite', code: inv.code, expiresAt: inv.expiresAt, purpose: 'in-app', friendName: f.name });
-                        })
-                      }
+                      onClick={() => setView({ kind: 'new', friendId: f.userId })}
                       data-testid="together-invite-friend"
                     >
                       הזמנה לאתגר
@@ -893,7 +1020,7 @@ export default function TogetherScreen({ onBack, onOpenProfile, onOpenLearning, 
       )}
 
       <p className="text-[12px] leading-5 text-ink-muted">
-        באתגר רואים רק את שם התצוגה שלך ({r.name || 'לא נבחר'}) ואת מספר ימי הלימוד. חברים רואים מה למדת רק אם בחרת בזה. שעות ופעולות אחרות – לא. שמירת הלשון, צדקה וביקור חולים לא יוצאים מהמכשיר.
+        באתגר רואים רק את שם התצוגה שלך ({r.name || 'לא נבחר'}) ואת מספר הימים שנספרו (לימוד או תהילים, לפי האתגר). חברים רואים מה למדת רק אם בחרת בזה. שעות ופעולות אחרות – לא. שמירת הלשון, צדקה וביקור חולים לא יוצאים מהמכשיר.
       </p>
       <Button variant="ghost" size="sm" disabled={offline} onClick={() => setConfirm({ kind: 'stop' })}>
         הפסקת השיתוף
@@ -957,10 +1084,21 @@ function ChallengeCard({ c, onOpen }: { c: MyChallenge; onOpen: () => void }) {
       <IconBadge name={c.state === 'finished' ? 'trophy' : 'community'} tone={c.state === 'finished' ? 'lime' : 'brand'} />
       <span className="flex-1 flex flex-col">
         <span className="text-[15px] font-extrabold text-ink">
-          {c.target} ימי לימוד בתוך {c.days} ימים
+          {defOf(c.definition).title}
+          {c.group ? ` · קבוצה של ${c.members ?? 1}` : ''}: {c.target} {defOf(c.definition).days} בתוך {c.days} ימים
         </span>
         <span className="text-[13px] text-ink-muted">
-          {c.state === 'pending' ? 'ממתין שהחבר יצטרף · הקוד אצלך' : c.state === 'finished' ? (c.met ? 'הסתיים · הגעת ליעד' : 'הסתיים · לתוצאה') : `פעיל · ${fmt(c.startDate)}–${fmt(c.endDate)}`}
+          {c.state === 'pending'
+            ? c.group
+              ? c.createdByMe
+                ? 'ממתין · אפשר להתחיל כשיש לפחות שניים'
+                : 'ממתין שהקבוצה תתחיל'
+              : 'ממתין שהחבר יצטרף · הקוד אצלך'
+            : c.state === 'finished'
+              ? c.met
+                ? 'הסתיים · הגעת ליעד'
+                : 'הסתיים · לתוצאה'
+              : `פעיל · ${fmt(c.startDate)}–${fmt(c.endDate)}`}
         </span>
       </span>
     </button>
@@ -989,11 +1127,99 @@ const addDays = (key: string, n: number) => {
 };
 const dayIndex = (start: string | null, today: string) => (start ? Math.max(1, Math.round((Date.parse(today) - Date.parse(start)) / 86_400_000) + 1) : 0);
 /** Partial progress in words – also before the goal. */
-export function partialText(days: number, target: number): string {
-  if (days >= target) return `השלמת ${target} ימי לימוד – כל הכבוד!`;
-  if (days === 0) return 'עוד לא נספר יום לימוד. אפשר להתחיל היום.';
+export function partialText(days: number, target: number, definition: string = DEFINITION): string {
+  const d = defOf(definition);
+  if (days >= target) return `השלמת ${target} ${d.days} – כל הכבוד!`;
+  if (days === 0) return `עוד לא נספר ${d.one}. אפשר להתחיל היום.`;
   const left = target - days;
-  return `${days === 1 ? 'יום לימוד אחד' : `${days} ימי לימוד`} מתוך ${target} – ${left === 1 ? 'עוד יום אחד' : `עוד ${left} ימים`}`;
+  return `${days === 1 ? `${d.one} אחד` : `${days} ${d.days}`} מתוך ${target} – ${left === 1 ? 'עוד יום אחד' : `עוד ${left} ימים`}`;
+}
+
+/** A new challenge: which one (learning / tehillim), and with whom (one friend or a code, or a group of up to 6). */
+function NewChallengeView({
+  friends,
+  preselect,
+  busy,
+  onCreate,
+}: {
+  friends: Friend[];
+  preselect?: string;
+  busy: boolean;
+  onCreate: (definition: Definition, mode: 'pair' | 'group', friendIds: string[]) => void;
+}) {
+  const [definition, setDefinition] = useState<Definition>(DEFINITION);
+  const [mode, setMode] = useState<'pair' | 'group'>('pair');
+  const [picked, setPicked] = useState<string[]>(preselect ? [preselect] : []);
+  const max = GROUP_MAX - 1;
+  const toggle = (id: string) =>
+    setPicked((cur) => (mode === 'pair' ? (cur[0] === id ? [] : [id]) : cur.includes(id) ? cur.filter((x) => x !== id) : cur.length >= max ? cur : [...cur, id]));
+  const option = (on: boolean) =>
+    `min-h-[48px] rounded-[14px] border px-3 text-right flex flex-col justify-center ${on ? 'border-brand bg-brand-soft' : 'border-line bg-surface'}`;
+  const d = DEFINITIONS[definition];
+  return (
+    <Surface className="p-5 flex flex-col gap-4" aria-label="אתגר חדש">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-[16px] font-extrabold text-ink mb-1">איזה אתגר?</legend>
+        {(Object.keys(DEFINITIONS) as Definition[]).map((k) => (
+          <button key={k} type="button" aria-pressed={definition === k} className={option(definition === k)} onClick={() => setDefinition(k)} data-testid={`together-def-${k}`}>
+            <span className="text-[15px] font-extrabold text-ink">{DEFINITIONS[k].title}</span>
+            <span className="text-[13px] text-ink-muted">{k === TEHILLIM_DEFINITION ? '5 ימי תהילים בתוך 7 ימים' : '3 ימי לימוד בתוך 7 ימים'}</span>
+          </button>
+        ))}
+      </fieldset>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-[16px] font-extrabold text-ink mb-1">עם מי?</legend>
+        <div className="grid grid-cols-2 gap-1 rounded-full bg-track p-1" role="tablist" aria-label="עם מי">
+          {(
+            [
+              ['pair', 'חבר אחד'],
+              ['group', `קבוצה (עד ${GROUP_MAX})`],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={mode === k}
+              onClick={() => (setMode(k), setPicked((cur) => (k === 'pair' ? cur.slice(0, 1) : cur)))}
+              className={`min-h-[44px] rounded-full text-[15px] font-extrabold ${mode === k ? 'bg-surface text-brand ds-shadow' : 'text-ink-muted'}`}
+              data-testid={`together-mode-${k}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {friends.length ? (
+          <div className="flex flex-col gap-1.5" data-testid="together-pick-friends">
+            {friends.map((f) => {
+              const on = picked.includes(f.userId);
+              return (
+                <button key={f.userId} type="button" aria-pressed={on} className={option(on)} onClick={() => toggle(f.userId)} data-testid="together-pick-friend">
+                  <span className="text-[15px] font-bold text-ink">
+                    {on ? '✓ ' : ''}
+                    {f.name}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+        <span className="text-[13px] text-ink-muted leading-5">
+          {mode === 'pair'
+            ? picked.length
+              ? 'ההזמנה תחכה לחבר בתוך האפליקציה. האתגר מתחיל כשהוא מצטרף.'
+              : 'בלי לבחור חבר – יתקבל קוד לשליחה. האתגר מתחיל כשהחבר מצטרף.'
+            : `בוחרים עד ${max} חברים, ואפשר להוסיף גם בקוד. הקבוצה מתחילה כשלוחצים "התחלה עכשיו" (לפחות שניים), או מעצמה כשהיא מלאה.`}
+        </span>
+      </fieldset>
+      <p className="text-[12px] leading-5 text-ink-muted">
+        {d.one} = יום שבו נרשם "{d.recordWord}" אחד לפחות. משתפים רק את שם התצוגה ואת מספר הימים – לא רישומים, לא שעות ולא פעולות אחרות.
+      </p>
+      <Button disabled={busy} onClick={() => onCreate(definition, mode, picked)} data-testid="together-new-create">
+        {mode === 'group' ? 'יצירת הקבוצה' : picked.length ? 'שליחת ההזמנה' : 'יצירת קוד הזמנה'}
+      </Button>
+    </Surface>
+  );
 }
 
 /* ------------------------------ consent ------------------------------ */
@@ -1108,26 +1334,30 @@ function CodeView({ busy, onPreview }: { busy: boolean; onPreview: (code: string
 
 function TermsView({ preview, busy, onJoin }: { preview: ChallengePreview; busy: boolean; onJoin: () => void }) {
   const [agree, setAgree] = useState(false);
+  const d = defOf(preview.definition);
   return (
     <Surface className="p-5 flex flex-col gap-3" aria-label="תנאי האתגר">
       <span className="text-[14px] text-ink-muted">
-        <span className="font-extrabold text-ink">{preview.inviter}</span> מזמין אותך ל"לומדים יחד"
+        <span className="font-extrabold text-ink">{preview.inviter}</span> מזמין אותך ל"{d.title}"{preview.group ? ' בקבוצה' : ''}
       </span>
       <h2 className="text-[19px] font-extrabold text-ink">
-        {preview.target} ימי לימוד בתוך {preview.days} ימים
+        {preview.target} {d.days} בתוך {preview.days} ימים
       </h2>
       <ul className="list-disc pr-5 text-[14px] leading-6 text-ink" data-testid="together-terms">
         <li>
-          <span className="font-bold">המדד:</span> יום לימוד = יום שבו רשמת "למדתי" לפחות פעם אחת. פתיחה וקריאה לא נספרות.
+          <span className="font-bold">המדד:</span> {d.one} = יום שבו רשמת "{d.recordWord}" לפחות פעם אחת. פתיחה וקריאה לא נספרות.
         </li>
         <li>
-          <span className="font-bold">התקופה:</span> {preview.days} ימים, מהיום שבו מצטרפים. שבת וחג לא נספרים כחסרים; לימוד שנרשם אחריהם בתוך התקופה נספר.
+          <span className="font-bold">התקופה:</span> {preview.days} ימים, {preview.group ? 'מהיום שבו הקבוצה מתחילה' : 'מהיום שבו מצטרפים'}. שבת וחג לא נספרים כחסרים; מה שנרשם אחריהם בתוך התקופה נספר.
         </li>
         <li>
-          <span className="font-bold">ההשוואה:</span> שניכם רואים כמה ימי לימוד כל אחד צבר. מי שצבר יותר – ראשון; אותו מספר – שוויון.
+          <span className="font-bold">ההשוואה:</span>{' '}
+          {preview.group
+            ? `כל המשתתפים (עד ${preview.maxMembers ?? GROUP_MAX}) רואים כמה ${d.days} כל אחד צבר. הדירוג לפי מספר הימים; אותו מספר – אותו מקום.`
+            : `שניכם רואים כמה ${d.days} כל אחד צבר. מי שצבר יותר – ראשון; אותו מספר – שוויון.`}
         </li>
         <li>
-          <span className="font-bold">מה משותף:</span> שם התצוגה ומספר ימי הלימוד בלבד.
+          <span className="font-bold">מה משותף:</span> שם התצוגה ומספר ה{d.days} בלבד.
         </li>
       </ul>
       <label className="min-h-[44px] flex flex-row items-center gap-2 text-[15px] font-bold text-ink">

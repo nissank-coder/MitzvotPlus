@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { accountApi } from '../backend/account';
 import { supabaseClient } from '../backend/supabase';
-import { Mine, MyChallenge, Progress, togetherApi } from '../backend/together';
+import { defOf, Mine, MyChallenge, Progress, togetherApi } from '../backend/together';
 import { readSnapshot, writeSnapshot } from '../backend/togetherCache';
 import { outcomeText } from '../screens/TogetherScreen';
 import { useAppStore } from '../store/AppStore';
@@ -15,7 +15,7 @@ import { Button, IconBadge, Meter, Num, Surface } from './ds';
  * state this device saw, marked as such, and offers no server action as if it worked.
  */
 export type TogetherLead =
-  | { kind: 'invitation'; code: string; inviter: string; friend: boolean }
+  | { kind: 'invitation'; code: string; inviter: string; friend: boolean; definition?: string; group?: boolean }
   | { kind: 'active'; challenge: MyChallenge }
   | { kind: 'waiting'; challenge: MyChallenge }
   | { kind: 'finished'; challenge: MyChallenge }
@@ -37,7 +37,7 @@ export function leadTogether(mine: Mine | null, todayKey: string): { lead: Toget
   const open = mine.challenges.filter((c) => c.state !== 'cancelled');
   const total = mine.invitations.length + open.length;
   const inv = mine.invitations[0];
-  if (inv) return { lead: { kind: 'invitation', code: inv.code, inviter: inv.inviter, friend: Boolean(inv.friend) }, others: total - 1 };
+  if (inv) return { lead: { kind: 'invitation', code: inv.code, inviter: inv.inviter, friend: Boolean(inv.friend), definition: inv.definition, group: inv.group }, others: total - 1 };
   const active = open.filter((c) => c.state === 'active').sort((a, b) => String(a.endDate).localeCompare(String(b.endDate)))[0];
   if (active) return { lead: { kind: 'active', challenge: active }, others: total - 1 };
   const recent = open
@@ -145,7 +145,7 @@ export default function TogetherHomeCard({ onOpen }: { onOpen: (target: Together
     return shell(
       <>
         <span className="text-[15px] text-ink">
-          <span className="font-extrabold">{lead.inviter}</span> מזמין אותך לאתגר: 3 ימי לימוד בתוך 7 ימים
+          <span className="font-extrabold">{lead.inviter}</span> מזמין אותך ל"{defOf(lead.definition).title}"{lead.group ? ' בקבוצה' : ''}
         </span>
         <Button size="sm" className="self-start" disabled={offline} onClick={() => onOpen({ kind: 'invitation', code: lead.code })} data-testid="home-together-open">
           לפרטי ההזמנה
@@ -157,18 +157,24 @@ export default function TogetherHomeCard({ onOpen }: { onOpen: (target: Together
     const p = progress && progress.state !== 'unavailable' ? progress : null;
     const me = p?.members.find((m) => m.isMe);
     const partner = p?.members.find((m) => !m.isMe);
+    const def = defOf(lead.challenge.definition);
+    const group = Boolean(lead.challenge.group);
+    // A group: me and the two leading members (the full list is one tap away).
+    const shown = p
+      ? [me, ...p.members.filter((m) => !m.isMe && m.visibility !== 'left').sort((a, b) => (b.days ?? -1) - (a.days ?? -1)).slice(0, group ? 2 : 1)]
+      : [];
     const left = lead.challenge.endDate ? Math.max(0, Math.round((Date.parse(lead.challenge.endDate) - Date.parse(derived.todayKey)) / 86_400_000) + 1) : 0;
     return shell(
       <>
         {lead.kind === 'finished' ? (
-          <span className="text-[15px] font-extrabold text-ink">{p ? outcomeText(p.result, me?.days ?? 0, partner?.name) : 'האתגר הסתיים'}</span>
+          <span className="text-[15px] font-extrabold text-ink">{p ? outcomeText(p.result, me?.days ?? 0, partner?.name, lead.challenge.definition) : 'האתגר הסתיים'}</span>
         ) : (
           <span className="text-[13px] text-ink-muted">
-            {partner ? `עם ${partner.name} · ` : ''}3 ימי לימוד בתוך 7 · {left === 0 ? 'היום האחרון' : left === 1 ? 'נותר יום אחד' : `נותרו ${left} ימים`}
+            {def.title} · {group ? `קבוצה של ${lead.challenge.members ?? p?.members.length ?? 2}` : partner ? `עם ${partner.name}` : ''} · {lead.challenge.target} {def.days} בתוך {lead.challenge.days} · {left === 0 ? 'היום האחרון' : left === 1 ? 'נותר יום אחד' : `נותרו ${left} ימים`}
           </span>
         )}
         {p
-          ? [me, partner].filter(Boolean).map((m) => (
+          ? shown.filter(Boolean).map((m) => (
               <div key={m!.userId} className="flex flex-col gap-1">
                 <span className="flex flex-row justify-between text-[14px] text-ink">
                   <span className="font-bold">{m!.isMe ? 'את/ה' : m!.name}</span>
@@ -188,16 +194,24 @@ export default function TogetherHomeCard({ onOpen }: { onOpen: (target: Together
   if (lead.kind === 'waiting')
     return shell(
       <>
-        <span className="text-[14px] text-ink">ההזמנה שלך מחכה שהחבר יצטרף.</span>
-        <Button size="sm" variant="secondary" className="self-start" onClick={() => onOpen({ kind: 'hub' })} data-testid="home-together-open">
-          לקוד ההזמנה
+        <span className="text-[14px] text-ink">
+          {lead.challenge.group ? `הקבוצה ב"${defOf(lead.challenge.definition).title}" מחכה למשתתפים.` : 'ההזמנה שלך מחכה שהחבר יצטרף.'}
+        </span>
+        <Button
+          size="sm"
+          variant="secondary"
+          className="self-start"
+          onClick={() => onOpen(lead.challenge.group ? { kind: 'challenge', id: lead.challenge.id } : { kind: 'hub' })}
+          data-testid="home-together-open"
+        >
+          {lead.challenge.group ? 'לקבוצה' : 'לקוד ההזמנה'}
         </Button>
       </>,
       others,
     );
   return shell(
     <>
-      <span className="text-[14px] text-ink">עוד אין אתגר פעיל. {hasFriends ? 'אפשר להזמין חבר מהרשימה, בלי קוד.' : 'מזמינים חבר אחד ולומדים יחד שבוע.'}</span>
+      <span className="text-[14px] text-ink">עוד אין אתגר פעיל. {hasFriends ? 'אפשר להזמין חבר מהרשימה, בלי קוד.' : 'לימוד או תהילים, עם חבר או בקבוצה.'}</span>
       <Button size="sm" variant="secondary" className="self-start" disabled={offline} onClick={() => onOpen({ kind: 'hub', tab: hasFriends ? 'friends' : 'challenges' })} data-testid="home-together-open">
         {hasFriends ? 'אתגר עם חבר' : 'הזמנת חבר'}
       </Button>

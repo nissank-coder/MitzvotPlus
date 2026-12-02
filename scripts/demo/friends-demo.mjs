@@ -198,6 +198,9 @@ try {
     await A.p.click('[data-testid="together-share-learning"]');
     await pause(1500);
     await A.p.click('[data-testid="together-invite-friend"]');
+    await pause(1000);
+    // The new-challenge screen: learning, one friend (B already chosen) – then send.
+    await A.p.click('[data-testid="together-new-create"]');
     await pause(1500);
   }, async () => /מחכה לבתיה בתוך האפליקציה/.test(await text(A, '[data-testid="together-invite-intro"]')));
 
