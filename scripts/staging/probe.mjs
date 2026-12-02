@@ -67,6 +67,7 @@ const MARKERS = {
   '20261128000003_backup_from_now': { kind: 'rpc', name: 'backup_from_now', body: {} },
   '20261128000004_export_together': { kind: 'authoritative-only' }, // replaces export_my_data: no new name to look for
   '20261129000001_friends_and_cheers': { kind: 'rpc', name: 'my_cheers', body: { p_unseen_only: true } },
+  '20261203000001_consent_scope_and_seen': { kind: 'rpc', name: 'enable_social_backup', body: { p_display_name: 'x', p_from_now: true } },
 };
 
 const classify = (status, code, msg) => {
