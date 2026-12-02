@@ -150,9 +150,10 @@ try {
     await signIn(B, 'b');
   }, async () => (await A.p.locator('text=כניסה לחשבון בדיקה').count()) === 0 && (await B.p.locator('text=כניסה לחשבון בדיקה').count()) === 0);
 
-  await step('the level is on the first screen', async () => {
+  await step('home: "רמת התמדה" with the points to the next level; before agreeing, the "לומדים יחד" card only invites', async () => {
     await A.p.click('[aria-label="היום"]');
-  }, async () => /דרגה/.test(await text(A, '[data-testid="home-level"]')));
+    await pause(2500);
+  }, async () => /רמת התמדה \d+/.test(await text(A, '[data-testid="home-level"]')) && /לרמה הבאה|השלמת את כל הרמות/.test(await text(A, '[data-testid="home-level"]')) && (await visible(A, '[data-testid="home-together-start"]')));
 
   await step('both agree to share in "לומדים יחד"', async () => {
     for (const [u, name] of [[A, 'אבי'], [B, 'בתיה']]) {
@@ -213,6 +214,27 @@ try {
     await pause(2500);
   }, async () => (await text(B, '[data-testid="together-partner"]')).includes('אבי'));
 
+  await step('home of B: the running challenge – both progress bars and the time left – before the lists', async () => {
+    await B.p.click('button[aria-label="חזרה"]').catch(() => undefined);
+    await B.p.click('[aria-label="היום"]');
+    await pause(3500);
+  }, async () => {
+    const t = await text(B, '[data-testid="home-together"]');
+    const order = await B.p.evaluate(() => {
+      const y = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? -1;
+      return [y('[data-testid="home-level"]'), y('[data-testid="home-together"]')];
+    });
+    return /עם אבי/.test(t) && /נותרו \d+ ימים|נותר יום אחד|היום האחרון/.test(t) && /מתוך 3/.test(t) && order[0] >= 0 && order[0] < order[1];
+  });
+  await step('a tap on the card opens exactly that challenge; "חזרה" returns to home', async () => {
+    await B.p.click('[data-testid="home-together-open"]');
+    await pause(2500);
+    const ok = (await text(B, '[data-testid="together-partner"]')).includes('אבי');
+    await B.p.click('button[aria-label="חזרה"]');
+    await pause(1200);
+    if (!ok) throw new Error('the challenge did not open');
+  }, async () => visible(B, '[data-testid="home-level"]'));
+
   await step('A records "למדתי" on הלכה יומית', async () => {
     await A.p.click('button[aria-label="חזרה"]');
     await pause(1500);
@@ -228,7 +250,7 @@ try {
   }, async () => visible(A, 'text=נרשם היום ✓'));
 
   await step("B sees A's learning by name in the friends feed and gives יישר כוח on it", async () => {
-    await B.p.click('button[aria-label="חזרה"]');
+    await openTogether(B); // B is on home since the home-card step
     await pause(1500);
     await B.p.click('[data-testid="together-tab-friends"]');
     await pause(2500);

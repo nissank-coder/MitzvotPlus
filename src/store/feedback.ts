@@ -83,7 +83,7 @@ export function feedbackFor(prev: FeedbackSnapshot, added: ActivityLog[], state:
   const moved = derived.challenges.find((c) => c.state === 'active' && prev.challenges && c.value > (prev.challenges[c.enrollment.instanceId] ?? c.value));
   if (moved) extras.push(`${moved.def.title}: ${Math.min(moved.value, moved.target)} מתוך ${moved.target}`);
   const points = added.reduce((sum, l) => sum + (l.points > 0 ? l.points : 0), 0);
-  if (points > 0) extras.push(`+${points} נקודות`);
+  if (points > 0) extras.push(points === 1 ? 'נוספה נקודה אחת' : `נוספו ${points} נקודות`); // not "+N": in RTL it shows as "N+"
   return extras.length ? { ...f, detail: [f.detail, ...extras].filter(Boolean).join(' · ') } : f;
 }
 
