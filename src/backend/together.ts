@@ -113,6 +113,13 @@ export function localLearningDays(logs: Pick<ActivityLog, 'actionKey' | 'dateKey
   return days.size;
 }
 
+/** "טבלת הצדיקים": participation days among friends who joined (supabase/migrations/20261204000001_leaderboard.sql). */
+export type LeaderboardPeriod = 'week' | 'month' | 'all';
+export type LeaderboardRow = { rank: number; name: string; days: number; me: boolean };
+export type Leaderboard =
+  | { state: 'not_joined' }
+  | { state: 'ok'; period: LeaderboardPeriod; from: string; to: string; today: boolean; rows: LeaderboardRow[] };
+
 export function togetherApi(sb: SupabaseClient) {
   const rpc = async <T,>(fn: string, args: Record<string, unknown> = {}): Promise<T> => {
     const { data, error } = await sb.rpc(fn, args);
@@ -151,6 +158,11 @@ export function togetherApi(sb: SupabaseClient) {
      */
     enableSocialBackup: (name: string, fromNow: boolean) =>
       rpc<{ floorSet: boolean; historyOnServer: boolean }>('enable_social_backup', { p_display_name: name.trim().slice(0, 30), p_from_now: fromNow }),
+    /** Join or leave the צדיקים table (leaving deletes its days on the server). */
+    setLeaderboard: (join: boolean) => rpc<{ joined: boolean }>('set_leaderboard', { p_join: join }),
+    /** "השתתפתי היום" – only today, by the user's city date; false undoes it. */
+    markParticipation: (on: boolean, tz: string) => rpc<{ day: string; participated: boolean }>('mark_participation', { p_on: on, p_tz: tz }),
+    leaderboard: (period: LeaderboardPeriod, tz: string) => rpc<Leaderboard>('leaderboard', { p_period: period, p_tz: tz }),
     /** Backup "only from now" when it is turned on for the challenge (no earlier history uploaded). */
     backupFromNow: () => rpc<unknown>('backup_from_now'),
     async displayName(): Promise<string> {

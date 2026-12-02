@@ -265,7 +265,7 @@ try {
   const fnPriv = async (role) => (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and has_function_privilege('${role}', p.oid, 'execute') order by 1`)).rows.map((r) => r.proname);
   check((await fnPriv('anon')).length === 0, '14: the anonymous role can call no function', (await fnPriv('anon')).join(','));
   // + learning together: create / preview / join an invitation, read, cheer, leave, another round.
-  const API = ['accept_friend_invite', 'backup_from_now', 'backup_state', 'block_user', 'cheer_together', 'create_challenge_invite', 'create_friend_invite', 'create_invite', 'delete_my_account', 'enable_social_backup', 'export_my_data', 'get_blessing_goals', 'give_kudos', 'give_learning_kudos', 'join_challenge_invite', 'leave_together', 'mark_cheers_seen', 'my_blocks', 'my_cheers', 'my_friends', 'my_together', 'preview_challenge_invite', 'preview_invite', 'pull_events', 'redeem_invite', 'rematch_together', 'remove_friend', 'set_backup_scope', 'set_blessing_goals', 'set_consent', 'set_share_learning', 'share_achievement', 'submit_events', 'submit_report', 'together_progress', 'unblock_user'];
+  const API = ['accept_friend_invite', 'backup_from_now', 'backup_state', 'block_user', 'cheer_together', 'create_challenge_invite', 'create_friend_invite', 'create_invite', 'delete_my_account', 'enable_social_backup', 'export_my_data', 'get_blessing_goals', 'give_kudos', 'give_learning_kudos', 'join_challenge_invite', 'leaderboard', 'leave_together', 'mark_cheers_seen', 'mark_participation', 'my_blocks', 'my_cheers', 'my_friends', 'my_together', 'preview_challenge_invite', 'preview_invite', 'pull_events', 'redeem_invite', 'rematch_together', 'remove_friend', 'set_backup_scope', 'set_blessing_goals', 'set_consent', 'set_leaderboard', 'set_share_learning', 'share_achievement', 'submit_events', 'submit_report', 'together_progress', 'unblock_user'];
   check(JSON.stringify(await fnPriv('authenticated')) === JSON.stringify(API), '14: signed-in users can call exactly the API functions', (await fnPriv('authenticated')).join(','));
   const writes = (await db.query("select c.relname || ':' || string_agg(p, ',' order by p) w from pg_class c join pg_namespace n on n.oid = c.relnamespace cross join unnest(array['INSERT','UPDATE','DELETE']) p where n.nspname = 'public' and c.relkind = 'r' and (has_table_privilege('authenticated', c.oid, p) or (p <> 'DELETE' and has_any_column_privilege('authenticated', c.oid, p))) group by c.relname order by 1")).rows.map((r) => r.w);
   const WRITES = ['blocks:DELETE', 'friendships:DELETE', 'group_members:DELETE', 'groups:DELETE,INSERT,UPDATE', 'invites:DELETE', 'kudos:DELETE', 'profiles:UPDATE', 'shared_achievements:DELETE', 'social_profiles:DELETE,INSERT,UPDATE'];
@@ -728,6 +728,55 @@ try {
   check((await q(RB, 'select public.mark_cheers_seen($1) r', [shown.map((c) => c.id)])) === 1, '22: "תודה" marks the one cheer that was shown');
   check((await q(RB, 'select public.my_cheers() r'))?.length === 1, '22: …the one that arrived meanwhile stays unseen and is celebrated next');
   check((await q(RB, 'select public.mark_cheers_seen($1) r', [['c999999999']])) === 0, '22: an id that is not mine marks nothing');
+  }
+  {
+  // 23. "טבלת הצדיקים" (02.12.2026): participation days confirmed explicitly, opt-in, friends only.
+  const [LA, LB, LC, LD] = [await newUser(), await newUser(), await newUser(), await newUser()];
+  const q = async (uid, sql, params = []) => (await as(uid, sql, params)).rows[0]?.r;
+  const qe = async (uid, sql, params = []) => (await as(uid, sql, params)).error ?? '';
+  check(/consent_required/.test(await qe(LA, 'select public.set_leaderboard(true) r')), '23: no table without social consent');
+  for (const [u, n] of [[LA, 'אורי'], [LB, 'בתיה'], [LC, 'גדי'], [LD, 'דנה']]) await q(u, 'select public.enable_social_backup($1, true) r', [n]);
+  check((await q(LA, "select public.leaderboard('week') r"))?.state === 'not_joined', '23: before joining, the table is not shown');
+  check(/not_joined/.test(await qe(LA, 'select public.mark_participation(true) r')), '23: "השתתפתי היום" only after joining');
+  for (const u of [LA, LB, LC, LD]) await q(u, 'select public.set_leaderboard(true) r');
+  // A–B and A–C are friends; D is not anyone's friend.
+  for (const other of [LB, LC]) {
+    const fi = await q(LA, 'select public.create_friend_invite() r');
+    await q(other, 'select public.accept_friend_invite($1, true) r', [fi.code]);
+  }
+  const m1 = await q(LA, 'select public.mark_participation(true) r');
+  const m2 = await q(LA, 'select public.mark_participation(true) r');
+  check(m1?.participated === true && m2?.day === m1?.day, '23: a second tap is the same day');
+  check(/bad_request/.test(await qe(LA, "select public.mark_participation(true, 'Mars/Base') r")), '23: an unknown time zone is refused');
+  await q(LB, 'select public.mark_participation(true) r');
+  await q(LD, 'select public.mark_participation(true) r');
+  await db.query("insert into public.leaderboard_days (user_id, day) values ($1, current_date - 10), ($1, current_date - 40), ($2, current_date - 3)", [LB, LC]);
+  const week = await q(LA, "select public.leaderboard('week') r");
+  const names = (week?.rows ?? []).map((r) => r.name);
+  check(week?.state === 'ok' && names.length === 3 && !names.includes('דנה'), '23: A sees A and A\'s friends only – not a stranger', JSON.stringify(week));
+  check(week?.today === true && week.rows.find((r) => r.me)?.days === 1, '23: my own row and "today" are marked');
+  check(JSON.stringify(Object.keys(week.rows[0]).sort()) === '["days","me","name","rank"]', '23: a row holds rank, name, days, me – no acts, times or ids', JSON.stringify(week.rows[0]));
+  check((await q(LA, "select public.leaderboard('month') r"))?.rows.find((r) => r.name === 'בתיה')?.days === 2 && (await q(LA, "select public.leaderboard('all') r"))?.rows.find((r) => r.name === 'בתיה')?.days === 3, '23: the period counts the days in it (7 / 30 / all)');
+  check((await q(LB, "select public.leaderboard('week') r"))?.rows.length === 2, '23: B sees only B and A (C is not B\'s friend)');
+  check(/bad_request/.test(await qe(LA, "select public.leaderboard('year') r")), '23: an unknown period is refused');
+  check((await as(LA, 'select * from public.leaderboard_days')).error !== null, '23: the days are not readable directly');
+  check(/permission denied/.test(await qe(LA, 'update public.profiles set leaderboard_opt_in = true')), '23: joining only through the function');
+  // C leaves: gone from A's table, its days deleted.
+  await q(LC, 'select public.set_leaderboard(false) r');
+  check(!(await q(LA, "select public.leaderboard('all') r"))?.rows.some((r) => r.name === 'גדי') && (await db.query('select count(*)::int n from public.leaderboard_days where user_id = $1', [LC])).rows[0].n === 0, '23: leaving removes the person and deletes their days');
+  // B withdraws social consent: out of the table, and does not come back by itself.
+  await as(LB, 'select public.set_consent(true, false)');
+  check(!(await q(LA, "select public.leaderboard('all') r"))?.rows.some((r) => r.name === 'בתיה'), '23: withdrawing social consent takes the person out at once');
+  await as(LB, 'select public.set_consent(true, true)');
+  check(!(await q(LA, "select public.leaderboard('all') r"))?.rows.some((r) => r.name === 'בתיה'), '23: …and consent again does not rejoin by itself');
+  // Blocking hides both ways.
+  await q(LB, 'select public.set_leaderboard(true) r');
+  await as(LA, 'select public.block_user($1)', [LB]);
+  check(!(await q(LA, "select public.leaderboard('all') r"))?.rows.some((r) => r.name === 'בתיה') && (await q(LB, "select public.leaderboard('all') r"))?.rows.length === 1, '23: blocking removes each from the other\'s table');
+  const ex = await q(LA, 'select public.export_my_data() r');
+  check(Array.isArray(ex?.leaderboardDays) && ex.leaderboardDays.length === 1 && ex.profile?.leaderboard_opt_in === true, '23: the export holds the days and the choice');
+  check(/undo|participated/.test(JSON.stringify(await q(LA, 'select public.mark_participation(false) r'))) && (await q(LA, "select public.leaderboard('week') r"))?.today === false, '23: "השתתפתי היום" can be undone');
+  check((await as(null, "select public.leaderboard('week')")).error !== null, '23: the anonymous role cannot read the table');
   }
   await c1.end();
   await c2.end();

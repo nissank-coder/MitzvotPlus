@@ -29,6 +29,7 @@ import { useReminders } from './native/useReminders';
 const LearningScreen = lazy(() => import('./screens/LearningScreen').then((m) => ({ default: m.LearningScreen })));
 // "לומדים יחד": the real social challenge, only in builds with a backend and VITE_SOCIAL=true.
 const TogetherScreen = SOCIAL_ENABLED ? lazy(() => import('./screens/TogetherScreen')) : null;
+const LeaderboardScreen = SOCIAL_ENABLED ? lazy(() => import('./screens/LeaderboardScreen')) : null;
 const TogetherAutoSync = SOCIAL_ENABLED ? lazy(() => import('./components/TogetherAutoSync')) : null;
 const CheersCelebration = SOCIAL_ENABLED ? lazy(() => import('./components/CheersCelebration')) : null;
 const TogetherHomeCard = SOCIAL_ENABLED ? lazy(() => import('./components/TogetherHomeCard')) : null;
@@ -213,6 +214,13 @@ function MitzvotApp() {
         return (
           <FriendsScreen
             top={top}
+            leaderboard={
+              LeaderboardScreen ? (
+                <Suspense fallback={lazyFallback}>
+                  <LeaderboardScreen onOpenProfile={openProfile} onOpenTogether={() => openFeature('together')} />
+                </Suspense>
+              ) : null
+            }
             together={
               TogetherScreen ? (
                 <Suspense fallback={lazyFallback}>

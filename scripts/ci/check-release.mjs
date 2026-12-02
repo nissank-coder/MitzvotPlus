@@ -34,6 +34,7 @@ const forbidden = [
   // "לומדים יחד": the browser SQLite and the social screen are staging-only.
   ['sql-wasm', 'browser SQLite (web staging builds only)'],
   ['create_challenge_invite', 'the social challenge (staging builds only)'],
+  ['mark_participation', 'the צדיקים table (staging builds only)'],
   ['create_friend_invite', 'friends (staging builds only)'],
   ['mark_cheers_seen', 'the cheers celebration (staging builds only)'],
   ['siddur-ashkenaz', 'nusach Ashkenaz pack (internal review only)'],
