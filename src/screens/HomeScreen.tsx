@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
 import { LevelBar } from '../components/LevelBar';
+import { encouragement, habitAdvances } from '../lib/encourage';
 import { BackfillSheet } from '../components/BackfillSheet';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { needsMinyanChoice, useRecordFlow } from '../components/RecordFlow';
@@ -74,7 +75,15 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
     const t = window.setTimeout(() => setLockedNext(null), NEXT_STEP_LOCK_MS);
     return () => window.clearTimeout(t);
   }, [lockedNext]);
-  const nextHabit = lockedNext ? (habits.find((h) => h.sel.id === lockedNext) ?? habits.find((h) => !h.done)) : habits.find((h) => !h.done);
+  // The next step (review 02.12, §6): an undone habit that moves an active challenge first, then the
+  // first undone one. A habit already recorded today is never the main suggestion.
+  const activeIds = derived.challenges.filter((c) => c.state === 'active').map((c) => c.def.id);
+  const undone = habits.filter((h) => !h.done);
+  const preferred = undone.find((h) => habitAdvances(habitById(h.sel.id)?.domain, h.sel.id, activeIds)) ?? undone[0];
+  const nextHabit = lockedNext ? (habits.find((h) => h.sel.id === lockedNext) ?? preferred) : preferred;
+  // Up to two short alternatives (§3), quieter than the main action.
+  const alternatives = lockedNext ? [] : undone.filter((h) => h.sel.id !== nextHabit?.sel.id).slice(0, 2);
+  const cheer = encouragement({ activeChallenges: derived.challenges.filter((c) => c.state === 'active'), level: derived.level, todayGoalMet: derived.todayGoalMet });
 
   // "I did it" never records something the user did not choose (S10-01): ambiguous habits ask
   // which prayer was said, a prayer asks "in a minyan or not", other habits open their screen.
@@ -203,6 +212,21 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
                 {lockedNext ? 'נרשם ✓' : nextHabit ? actionLabel(nextHabit.sel.id, nextHabit.needed).text : activeChallenge ? 'למסלולים' : 'בחירת אתגר'}
               </Button>
             </div>
+          ) : null}
+          {alternatives.length ? (
+            <div className="flex flex-row flex-wrap items-center gap-x-1 text-[13px] text-on-brand-muted" data-testid="home-alternatives">
+              <span>או:</span>
+              {alternatives.map((h) => (
+                <button key={h.sel.id} type="button" onClick={() => recordHabit(h.sel.id)} className="min-h-[44px] px-2 font-bold text-white underline underline-offset-4" aria-label={`${actionLabel(h.sel.id, h.needed).text}: ${h.title}`}>
+                  {h.title}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {cheer ? (
+            <p className="text-[13px] font-bold text-lime" data-testid="home-encouragement">
+              {cheer}
+            </p>
           ) : null}
           {firstDay ? <p className="text-[12px] text-on-brand-muted">רושמים רק מה שכבר נעשה. כל רישום נשמר מיד במכשיר.</p> : null}
         </Surface>

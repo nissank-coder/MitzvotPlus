@@ -312,12 +312,17 @@ export function AppStoreProvider({ children }: PropsWithChildren): React.ReactEl
     levelSeen.current = { space, level: now };
     if (!prev || prev.space !== space || now <= prev.level) return;
     const at = Date.now();
-    setCelebration({
+    // One readable event (review 02.12, §4): a level reached by the entry just recorded joins its message.
+    setCelebration((prev) => ({
       id: at,
       kind: 'award',
       title: `עלית לרמת התמדה ${now}!`,
-      detail: derived.level.isMax ? 'השלמת את כל הרמות. אפשר להמשיך עם אתגר או יעד אישי' : `עוד ${derived.level.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`,
-    });
+      logIds: prev && at - prev.id < 3000 ? prev.logIds : undefined,
+      logTitle: prev && at - prev.id < 3000 ? prev.logTitle : undefined,
+      detail: [prev && at - prev.id < 3000 ? prev.title : null, derived.level.isMax ? 'השלמת את כל הרמות. אפשר להמשיך עם אתגר או יעד אישי' : `עוד ${derived.level.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`]
+        .filter(Boolean)
+        .join(' · '),
+    }));
   }, [hydrated, space, derived.level]);
 
   const dayAndZmanim = useMemo(

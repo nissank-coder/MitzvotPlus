@@ -43,3 +43,39 @@ describe('the home card picks one leading item by a fixed rule', () => {
     expect(leadTogether(null, today)).toEqual({ lead: { kind: 'none' }, others: 0 });
   });
 });
+
+import { CHALLENGES, suggestChallenges, topicOf } from '../lib/challenges';
+import { encouragement, habitAdvances } from '../lib/encourage';
+
+describe('suggestions by a documented rule (no service, nothing uploaded)', () => {
+  const personal = CHALLENGES.filter((c) => c.scope === 'personal');
+  const signals = (over: Partial<Parameters<typeof suggestChallenges>[1]> = {}) => ({
+    habitDomains: new Set<string>(['learning']), recentLearningDays: 2, recentBlessingDays: 0, recentTehillim: 0, completedIds: new Set<string>(), ...over,
+  });
+  it('a learner who learned this week gets a learning challenge they can finish first; at most three', () => {
+    const s = suggestChallenges(personal, signals());
+    expect(s).toHaveLength(3);
+    expect(s[0]!.id).toBe('C04');
+  });
+  it('"הצעה אחרת" shows the next ones; a completed challenge is not favoured over a new one', () => {
+    expect(suggestChallenges(personal, signals(), 3, 1)[0]!.id).not.toBe('C04');
+    expect(suggestChallenges(personal, signals({ completedIds: new Set(['C04']) }))[0]!.id).not.toBe('C04');
+  });
+  it('the old group placeholder (C12) is never offered as a personal option', () => {
+    expect(personal.some((c) => c.id === 'C12')).toBe(false);
+    expect(topicOf({ id: 'C10' })).toBe('tehillim');
+  });
+});
+
+describe('encouragement by context', () => {
+  const lvl = levelInfo(450);
+  it('one more step to finish a challenge comes first; near the next level second; else nothing', () => {
+    expect(encouragement({ activeChallenges: [{ def: { id: 'C04', title: 'זמן לתורה', unit: 'ימי לימוד' }, value: 2, target: 3, daysLeft: 3 }], level: lvl, todayGoalMet: false })).toBe('זמן לתורה: עוד אחד להשלמת האתגר');
+    expect(encouragement({ activeChallenges: [], level: lvl, todayGoalMet: false })).toBe('עוד 50 נקודות לרמה הבאה. ההתקדמות כבר נראית');
+    expect(encouragement({ activeChallenges: [], level: levelInfo(10), todayGoalMet: false })).toBeNull();
+  });
+  it('a learning habit moves a learning challenge; a blessing habit does not', () => {
+    expect(habitAdvances('learning', 'learn-daily', ['C04'])).toBe(true);
+    expect(habitAdvances('blessings', 'blessings-20', ['C04'])).toBe(false);
+  });
+});

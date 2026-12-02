@@ -291,3 +291,47 @@ export function journeyStage(goalDays: number) {
     progress: next ? (goalDays - cur.min) / (next.min - cur.min) : 1,
   };
 }
+
+/* ------------------------- Catalog and suggestions (review 02.12, §5) ------------------------- */
+
+export type ChallengeTopic = 'habits' | 'learning' | 'blessings' | 'doing' | 'tehillim';
+export const TOPIC_TITLES: Record<ChallengeTopic, string> = { habits: 'הרגלים', learning: 'לימוד', blessings: 'ברכות', doing: 'עשייה', tehillim: 'תהילים' };
+const TOPIC_OF: Record<string, ChallengeTopic> = {
+  C01: 'habits', C02: 'habits', C03: 'habits', C04: 'learning', C05: 'learning', C06: 'blessings', C07: 'blessings',
+  C08: 'doing', C09: 'doing', C10: 'tehillim', C11: 'doing',
+};
+export const topicOf = (c: Pick<ChallengeDefinition, 'id'>): ChallengeTopic => TOPIC_OF[c.id] ?? 'habits';
+
+/** What the user already chose and does – the only signals (local, no service, nothing uploaded). */
+export type SuggestionSignals = {
+  /** Domains of the chosen habits: 'learning', 'blessings', 'prayer', 'chesed', … and 'tehillim' for that habit. */
+  habitDomains: ReadonlySet<string>;
+  /** Learning / blessing / Tehillim days in the last 7 days. */
+  recentLearningDays: number;
+  recentBlessingDays: number;
+  recentTehillim: number;
+  /** Challenges completed before (a recommendation favours something new over a repeat). */
+  completedIds: ReadonlySet<string>;
+};
+
+/**
+ * Up to `limit` joinable challenges, best first, by a documented rule: +3 when it strengthens a
+ * chosen habit's domain; +2 when the user is already doing that kind of thing this week (a goal they
+ * can complete); +1 for a 7-day window (a near finish); −2 if completed before (a new one of the same topic comes first). Ties keep the
+ * catalog's order. `offset` gives "הצעה אחרת" – the next ones in the same order.
+ */
+export function suggestChallenges(candidates: readonly ChallengeDefinition[], s: SuggestionSignals, limit = 3, offset = 0): ChallengeDefinition[] {
+  const score = (c: ChallengeDefinition) => {
+    const t = topicOf(c);
+    let v = 0;
+    if ((t === 'learning' && s.habitDomains.has('learning')) || (t === 'blessings' && s.habitDomains.has('blessings')) || (t === 'tehillim' && s.habitDomains.has('tehillim')) || (t === 'doing' && s.habitDomains.has('chesed')) || t === 'habits') v += 3;
+    if ((t === 'learning' && s.recentLearningDays > 0) || (t === 'blessings' && s.recentBlessingDays > 0) || (t === 'tehillim' && s.recentTehillim > 0)) v += 2;
+    if ('days' in c.window && c.window.days <= 7) v += 1;
+    if (s.completedIds.has(c.id)) v -= 2;
+    return v;
+  };
+  const ranked = candidates.map((c, i) => ({ c, i, v: score(c) })).sort((a, b) => b.v - a.v || a.i - b.i).map((x) => x.c);
+  if (ranked.length === 0) return [];
+  const start = ranked.length > limit ? offset % ranked.length : 0;
+  return [...ranked.slice(start), ...ranked.slice(0, start)].slice(0, limit);
+}
