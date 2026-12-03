@@ -15,17 +15,17 @@ export function levelSentence(l: LevelInfo): string {
   return `עוד ${l.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`;
 }
 
-export function LevelBar({ level, onOpen, detailed = false, onBrand = false }: { level: LevelInfo; onOpen?: () => void; detailed?: boolean; onBrand?: boolean }) {
+export function LevelBar({ level, onOpen, detailed = false, onBrand = false, prominent = false }: { level: LevelInfo; onOpen?: () => void; detailed?: boolean; onBrand?: boolean; prominent?: boolean }) {
   const text = onBrand ? 'text-white' : 'text-ink';
   const muted = onBrand ? 'text-on-brand-muted' : 'text-ink-muted';
   const body = (
-    <span className="flex flex-col gap-1.5 w-full text-right">
+    <span className={`flex flex-col ${prominent ? 'gap-2' : 'gap-1.5'} w-full text-right`}>
       <span className="flex flex-row items-center gap-2">
-        <AppIcon name="star" size={15} color={onBrand ? ds.lime : ds.brand} strokeWidth={2.4} />
-        <span className={`text-[14px] font-extrabold ${text}`} data-testid="level-title">
+        <AppIcon name="star" size={prominent ? 20 : 15} color={onBrand ? ds.lime : ds.brand} strokeWidth={2.4} />
+        <span className={`${prominent ? 'text-[19px]' : 'text-[14px]'} font-extrabold ${text}`} data-testid="level-title">
           רמת התמדה <Num>{level.level}</Num>
         </span>
-        <span className={`text-[13px] font-bold ${onBrand ? 'text-gold' : 'text-gold-ink'}`} data-testid="level-name">
+        <span className={`${prominent ? 'text-[15px]' : 'text-[13px]'} font-bold ${onBrand ? 'text-gold' : 'text-gold-ink'}`} data-testid="level-name">
           {level.name}
         </span>
         {detailed ? (
@@ -34,13 +34,13 @@ export function LevelBar({ level, onOpen, detailed = false, onBrand = false }: {
           </span>
         ) : null}
       </span>
-      <Meter value={level.isMax ? 1 : level.inLevel} max={level.isMax ? 1 : level.span} onBrand={onBrand} thin={!detailed} label={level.isMax ? `רמת התמדה ${level.level}, הרמה הגבוהה` : `רמת התמדה ${level.level}: ${level.inLevel} מתוך ${level.span} נקודות בדרך לרמה ${level.level + 1}`} />
+      <Meter value={level.isMax ? 1 : level.inLevel} max={level.isMax ? 1 : level.span} onBrand={onBrand} thin={!detailed && !prominent} thick={prominent} label={level.isMax ? `רמת התמדה ${level.level}, הרמה הגבוהה` : `רמת התמדה ${level.level}: ${level.inLevel} מתוך ${level.span} נקודות בדרך לרמה ${level.level + 1}`} />
       {detailed && !level.isMax ? (
         <span className={`text-[12px] ${muted}`}>
           <Num>{level.inLevel.toLocaleString('he-IL')}</Num> מתוך <Num>{level.span.toLocaleString('he-IL')}</Num> נקודות בדרך לרמה <Num>{level.level + 1}</Num>
         </span>
       ) : null}
-      <span className={`text-[12px] font-bold ${onBrand ? 'text-lime' : 'text-lime-ink'}`} data-testid="level-next">
+      <span className={`${prominent ? 'text-[14px]' : 'text-[12px]'} font-bold ${onBrand ? 'text-lime' : 'text-lime-ink'}`} data-testid="level-next">
         {levelSentence(level)}
       </span>
     </span>

@@ -199,7 +199,7 @@ try {
       window.__labels = [];
       new MutationObserver(() => document.querySelectorAll('[role=dialog]').forEach((d) => window.__labels.push(d.getAttribute('aria-label')))).observe(document.body, { childList: true, subtree: true });
     });
-    await p.locator('button', { hasText: 'זמנים, סידור ומצוות היום לפי הלוח' }).click();
+    await p.locator('button', { hasText: 'זמני היום ומצוות לפי הלוח' }).click();
     await p.locator('button', { hasText: 'זמני תפילה' }).click();
     await p.click('[aria-label="סימון: ערבית"]');
     await p.locator('[role=dialog][aria-label="פרטי הרישום: ערבית"]').waitFor();

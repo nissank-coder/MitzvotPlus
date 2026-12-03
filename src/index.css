@@ -41,7 +41,9 @@
 /* Safe areas: Capacitor injects --safe-area-inset-* on Android; iOS and browsers provide env(). */
 :root {
   --sat: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
-  --sab: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  /* --nav-overlap: measured by MainActivity on Android – how far the WebView reaches under the
+     system navigation buttons. A fallback for when the injected inset is lost or env() is 0. */
+  --sab: max(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)), var(--nav-overlap, 0px));
   --sal: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   --sar: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
 }

@@ -15,7 +15,7 @@ export function FriendsScreen({ top, together, leaderboard }: { top: React.React
         {top}
         <section className="rounded-[26px] bg-surface p-5 flex flex-col items-center text-center gap-3 ds-shadow" data-testid="friends-unavailable">
           <img src={ILL.trophy} alt="" className="w-20 h-20" />
-          <h1 className="text-[21px] font-bold text-ink">חברים וטבלת הצדיקים</h1>
+          <h1 className="text-[21px] font-bold text-ink">חברים, צדיקים וצדיקות</h1>
           <p className="text-[15px] leading-6 text-ink-muted">
             מתחרים בחברותא, מזמינים חבר לאתגר לימוד ושולחים יישר כוח. החלק הזה דורש חשבון ועדיין לא פתוח בגרסה הזו. כל מה שרשמת נשאר במכשיר שלך.
           </p>
@@ -32,7 +32,7 @@ export function FriendsScreen({ top, together, leaderboard }: { top: React.React
             label="חברים"
             value={view}
             options={[
-              { value: 'board', label: 'טבלת הצדיקים' },
+              { value: 'board', label: 'צדיקים וצדיקות' },
               { value: 'together', label: 'חברים ואתגרים' },
             ]}
             onChange={(v) => setView(v as 'board' | 'together')}

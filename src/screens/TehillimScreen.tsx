@@ -210,7 +210,7 @@ export function TehillimScreen({ onBack, onOpenProfile, initial }: Props) {
           </Card>
 
           {/* The explicit record – separate from opening and reading; once. */}
-          <div className="sticky bottom-[84px] mt-3 flex flex-col gap-2" dir="rtl">
+          <div className="sticky bottom-[calc(84px+var(--sab))] mt-3 flex flex-col gap-2" dir="rtl">
             {entry && moved.length ? (
               <Card className="p-4" data-testid="logged-panel">
                 <p className="text-[15px] font-black text-ink flex flex-row items-center gap-2">

@@ -61,7 +61,7 @@ export function Ring({ value, max, size = 120, stroke = 12, onBrand = false, chi
 }
 
 /** Horizontal progress bar with an accessible value; the number is always shown next to it. */
-export function Meter({ value, max, onBrand = false, label, className = '', thin = false }: { value: number; max: number; onBrand?: boolean; label: string; className?: string; thin?: boolean }) {
+export function Meter({ value, max, onBrand = false, label, className = '', thin = false, thick = false }: { value: number; max: number; onBrand?: boolean; label: string; className?: string; thin?: boolean; thick?: boolean }) {
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
     <div
@@ -70,7 +70,7 @@ export function Meter({ value, max, onBrand = false, label, className = '', thin
       aria-valuenow={value}
       aria-valuemin={0}
       aria-valuemax={max}
-      className={`${thin ? 'h-1.5' : 'h-2.5'} rounded-full overflow-hidden ${onBrand ? 'bg-white/15' : 'bg-track'} ${className}`}
+      className={`${thick ? 'h-3.5' : thin ? 'h-1.5' : 'h-2.5'} rounded-full overflow-hidden ${onBrand ? 'bg-white/15' : 'bg-track'} ${className}`}
     >
       <div className={`h-full rounded-full transition-[width] duration-500 ${onBrand ? 'bg-lime' : 'bg-lime-deep'}`} style={{ width: `${pct}%` }} />
     </div>

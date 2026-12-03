@@ -120,7 +120,7 @@ export function HabitEditorSheet({ onClose }: { onClose: () => void }) {
           מומלץ 2–3 הרגלים. שינוי חל מהיום והלאה – ההיסטוריה נשארת כפי שהייתה.
         </p>
         <HabitPicker value={value} onChange={setValue} gender={state.profile.gender} />
-        <div className="sticky bottom-0 flex flex-row gap-2 pt-4 bg-canvas">
+        <div className="sticky bottom-0 flex flex-row gap-2 pt-4 pb-[calc(8px+var(--sab))] bg-canvas">
           <button type="button" onClick={onClose} className="flex-1 min-h-[50px] rounded-[16px] border border-line bg-white font-extrabold text-ink">
             ביטול
           </button>
@@ -240,7 +240,7 @@ export function CelebrationToast({ onNext }: { onNext?: (feature: Exclude<Featur
   const plan = open ? recordPlan(open.sel.id) : null;
   const lines = celebration.lines?.filter(Boolean) ?? [];
   return (
-    <div className="fixed inset-x-0 bottom-[96px] z-40 flex justify-center px-4 pointer-events-none">
+    <div className="fixed inset-x-0 bottom-[calc(96px+var(--sab))] z-40 flex justify-center px-4 pointer-events-none">
       <div
         key={celebration.id}
         role="status"
