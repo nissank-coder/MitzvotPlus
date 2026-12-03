@@ -1,3 +1,4 @@
+import { cheerSoundOn, setCheerSound } from '../lib/cheerSound';
 import React, { lazy, Suspense, useState } from 'react';
 import { AvatarFigure } from '../components/Avatar';
 import { ScreenHeader } from '../components/ds';
@@ -80,6 +81,7 @@ export function ProfileScreen({ onBack = () => undefined }: { onBack?: () => voi
       </p>
       <Card className="px-4 mb-5">
         <ReminderRow />
+        <SoundRow />
         {/* Only meaningful with a community (D09). */}
         {COMMUNITY_ENABLED ? (
         <SettingRow icon="lock" title="פרופיל פרטי" subtitle="הדירוג מוצג בשם פרטי בלבד">
@@ -282,6 +284,23 @@ function ReminderStyleRow() {
       </div>
       <span className="text-[12px] text-ink-muted">לא נשלחת תזכורת על משהו שכבר סימנת היום, ולא בשבת ובחג. במסך הנעילה מופיע טקסט כללי בלבד.</span>
     </div>
+  );
+}
+
+/** "שכוייח" with the owner's recording when a goal is reached (and a friend's cheer); kept on this device. */
+function SoundRow() {
+  const [on, setOn] = React.useState(cheerSoundOn);
+  return (
+    <SettingRow icon="star" title="צליל שכוייח" subtitle="כשמגיעים ליעד. לא בשבת ובחג">
+      <ToggleSwitch
+        checked={on}
+        onChange={(v) => {
+          setCheerSound(v);
+          setOn(v);
+        }}
+        label="צליל שכוייח"
+      />
+    </SettingRow>
   );
 }
 

@@ -6,6 +6,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const DIST = 'dist';
 const files = [];
@@ -57,10 +58,13 @@ if (problems.length) {
   console.error('Release check FAILED:\n- ' + problems.join('\n- '));
   process.exit(1);
 }
-// The "שכוייח" recording belongs to the social (staging) builds only.
-const sounds = files.filter((f) => /cheer[^/]*\.(mp3|m4a)$/.test(f));
-if (sounds.length) {
-  console.error(`Release check failed: social-only sound in a production build: ${sounds.join(', ')}`);
+// Audio in a production build: only the owner's "שכוייח" recording, byte for byte. Since 03.12.2026
+// it plays when a goal is reached in every build (owner's request); any other or changed audio fails.
+const CHEER_SHA256 = 'ff85309ce4c001515a7fcf0ac108801f79210af168742e7ac061bd64477a24fd';
+const audio = files.filter((f) => /\.(mp3|m4a|wav|ogg|aac)$/i.test(f));
+const foreign = audio.filter((f) => createHash('sha256').update(readFileSync(f)).digest('hex') !== CHEER_SHA256);
+if (foreign.length || audio.length > 1) {
+  console.error(`Release check failed: unexpected audio in a production build: ${audio.join(', ')}`);
   process.exit(1);
 }
 console.log(`Release check passed (${files.length} files scanned).`);

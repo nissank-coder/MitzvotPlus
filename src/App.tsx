@@ -13,6 +13,7 @@ import { BlessingsScreen } from './screens/BlessingsScreen';
 import { ProgressScreen } from './screens/ProgressScreen';
 import { TracksScreen } from './screens/TracksScreen';
 import { CelebrationToast } from './components/gameplay';
+import { GoalBurst } from './components/GoalBurst';
 import { HolidaysScreen } from './screens/HolidaysScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { LashonHaraScreen } from './screens/LashonHaraScreen';
@@ -289,6 +290,7 @@ function MitzvotApp() {
       </RecordFlowProvider>
       <BottomNav active={tab} onSelect={selectTab} />
       <QuickAddSheet key={quickAdd?.n ?? 0} visible={quickAddVisible} focus={quickAdd?.focus ?? null} onClose={() => setQuickAddVisible(false)} />
+      <GoalBurst />
       <CelebrationToast onNext={(f) => (f ? openFeature(f, f === 'tehillim' ? 'today' : undefined) : selectTab('today'))} />
       {TogetherAutoSync ? (
         <Suspense fallback={null}>

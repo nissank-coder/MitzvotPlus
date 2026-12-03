@@ -94,7 +94,6 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
     else if (plan.kind === 'choose') choose(def.title, plan.actions);
     else record(plan.action);
   };
-  const weekGoalDays = derived.week.days.filter((d) => derived.progressContext.goalMet(d.key)).length;
 
   const headline = !derived.hasHabits
     ? null
@@ -191,17 +190,6 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
       {/* 1b. Personal progress – one level, its bar and the distance to the next (review 02.12, §3–4) */}
       <Surface tone="brand" as="section" aria-label="ההתקדמות שלי" className="!bg-brand-deep px-4 py-3.5 flex flex-col gap-3 rounded-[22px] shadow-[0_8px_22px_rgba(23,57,110,0.25)]">
         <LevelBar level={derived.level} onOpen={onOpenProgress} onBrand prominent />
-        {derived.hasHabits ? (
-          <div className="flex flex-row items-center gap-3 text-[15px] font-bold">
-            <span className="flex-1">
-              השבוע: <span className="text-[19px] font-extrabold">{weekGoalDays}</span> ימי יעד
-            </span>
-            <span className="flex flex-row items-center gap-1.5 text-on-brand-muted">
-              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-lime" />
-              {derived.goalStreak > 0 ? `רצף ${derived.goalStreak} ימים` : derived.bestGoalStreak > 0 ? 'חוזרים לקצב – כל יום נספר' : 'רצף מתחיל היום'}
-            </span>
-          </div>
-        ) : null}
         {cheer ? (
           <p className="text-[13px] font-bold text-lime" data-testid="home-encouragement">
             {cheer}
