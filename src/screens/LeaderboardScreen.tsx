@@ -110,14 +110,14 @@ export default function LeaderboardScreen({ onOpenProfile, onOpenTogether }: { o
 
   if (boot.state === 'loading') return shell(<p className="text-ink-muted text-center py-8">טוען…</p>);
   if (boot.state === 'signed-out' || boot.state === 'other-space')
-    return intro('טבלת הצדיקים', 'מתחרים בחברותא: מי השתתף ביותר ימים. כדי להצטרף צריך חשבון.', (
+    return intro('טבלת הצדיקים והצדיקות', 'מתחרים בחברותא: מי השתתף ביותר ימים. כדי להצטרף צריך חשבון.', (
       <button type="button" onClick={onOpenProfile} className="min-h-[50px] px-6 rounded-[18px] bg-brand text-white text-[16px] font-bold">
         כניסה לחשבון
       </button>
     ));
-  if (boot.state === 'offline') return intro('טבלת הצדיקים', 'אין חיבור לרשת. הטבלה תוצג כשהחיבור יחזור.');
+  if (boot.state === 'offline') return intro('טבלת הצדיקים והצדיקות', 'אין חיבור לרשת. הטבלה תוצג כשהחיבור יחזור.');
   if (boot.state === 'no-consent')
-    return intro('טבלת הצדיקים', 'הטבלה היא חלק מ"לומדים יחד". קודם מצטרפים שם, עם שם תצוגה ואישור שיתוף, ואז אפשר להצטרף לטבלה.', (
+    return intro('טבלת הצדיקים והצדיקות', 'הטבלה היא חלק מ"לומדים יחד". קודם מצטרפים שם, עם שם תצוגה ואישור שיתוף, ואז אפשר להצטרף לטבלה.', (
       <button type="button" onClick={onOpenTogether} className="min-h-[50px] px-6 rounded-[18px] bg-brand text-white text-[16px] font-bold">
         ללומדים יחד
       </button>
@@ -125,7 +125,7 @@ export default function LeaderboardScreen({ onOpenProfile, onOpenTogether }: { o
   if (!board) return shell(error ? <p role="alert" className="text-center py-8 text-ink-muted">{error}</p> : <p className="text-ink-muted text-center py-8">טוען…</p>);
   if (board.state === 'not_joined')
     return intro(
-      'טבלת הצדיקים',
+      'טבלת הצדיקים והצדיקות',
       'מי השתתף ביותר ימים – החשבון שלך וחברים שהצטרפו לטבלה. ביום שבו השתתפת, נוגעים ב"השתתפתי היום". בטבלה רואים רק שם תצוגה ומספר ימים, לא מה נעשה. אפשר לצאת בכל רגע, והימים יימחקו.',
       <button type="button" disabled={busy} onClick={() => act(() => together!.setLeaderboard(true))} className="min-h-[50px] px-6 rounded-[18px] bg-brand text-white text-[16px] font-bold" data-testid="leaderboard-join">
         הצטרפות לטבלה
@@ -169,7 +169,7 @@ export default function LeaderboardScreen({ onOpenProfile, onOpenTogether }: { o
 
       <Segmented label="תקופה" value={period} options={PERIODS} onChange={(v) => setPeriod(v as LeaderboardPeriod)} />
 
-      <ol className="rounded-[22px] bg-surface ds-shadow flex flex-col" aria-label="טבלת הצדיקים">
+      <ol className="rounded-[22px] bg-surface ds-shadow flex flex-col" aria-label="טבלת הצדיקים והצדיקות">
         {board.rows.map((r) => (
           <li key={`${r.rank}-${r.name}-${r.me}`} className={`flex flex-row items-center gap-3 px-4 min-h-[60px] border-t border-line first:border-t-0 ${r.me ? 'bg-brand-soft' : ''}`} data-testid="leaderboard-row">
             <span className={`w-8 h-8 rounded-full flex items-center justify-center text-[15px] font-bold ${r.rank === 1 && r.days > 0 ? 'bg-gold text-ink' : 'bg-canvas text-ink-muted'}`}>{r.rank}</span>
@@ -203,7 +203,7 @@ export default function LeaderboardScreen({ onOpenProfile, onOpenTogether }: { o
       </button>
       <ConfirmDialog
         open={confirmLeave}
-        title="לצאת מטבלת הצדיקים?"
+        title="לצאת מטבלת הצדיקים והצדיקות?"
         message="ימי ההשתתפות שלך יימחקו מהשרת, וחברים לא יראו אותך בטבלה. אפשר להצטרף שוב, מההתחלה."
         confirmLabel="יציאה ומחיקה"
         cancelLabel="ביטול"

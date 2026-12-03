@@ -142,7 +142,7 @@ try {
     check(s.blessingGoal === fixture.blessingGoal && s.dailyGoal === fixture.dailyGoal, 'B: the goals are kept');
     check(s.profile.nusach === 'ashkenaz', 'B: the nusach chosen (Ashkenaz) is kept');
     // M – the siddur says what this build has; the choice is not swapped silently.
-    await p.locator('button', { hasText: 'זמנים, סידור ומצוות היום לפי הלוח' }).click();
+    await p.locator('button', { hasText: 'זמני היום ומצוות לפי הלוח' }).click();
     await p.getByRole('button', { name: 'סידור', exact: true }).click();
     const note = await p.locator('[data-testid="siddur-nusach"]').innerText();
     check(/הנוסח שבחרת: אשכנז/.test(note) && /ספרד/.test(note), 'M: Ashkenaz chosen – the siddur says it shows Sefard here, and why', note.replace(/\s+/g, ' ').slice(0, 120));
@@ -153,7 +153,7 @@ try {
 
   await block('M-edot', async () => {
     const { p, ctx } = await open(onboarded(undefined, { nusach: 'edot' }));
-    await p.locator('button', { hasText: 'זמנים, סידור ומצוות היום לפי הלוח' }).click();
+    await p.locator('button', { hasText: 'זמני היום ומצוות לפי הלוח' }).click();
     await p.getByRole('button', { name: 'סידור', exact: true }).click();
     const note = await p.locator('[data-testid="siddur-nusach"]').innerText();
     check(/עדות המזרח/.test(note) && (await p.locator('a', { hasText: 'סידור עדות המזרח בספריא' }).count()) === 1, 'M: Edot HaMizrach chosen – said, with an outside link, not called a full nusach');

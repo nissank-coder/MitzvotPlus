@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { BIRKON, BIRKON_IDS } from '../lib/birkon';
 import { AppIcon } from '../components/AppIcon';
 import { Card } from '../components/Card';
 import { SectionHeader } from '../components/SectionHeader';
@@ -45,7 +46,9 @@ export function SiddurScreen({ onBack, onOpenProfile, initialId }: Props) {
   const { record } = useRecordFlow();
   const [index, setIndex] = useState<SiddurIndex | null>(null);
   const [prayer, setPrayer] = useState<SiddurPrayer | null>(null);
-  const [openId, setOpenId] = useState<string | null>(initialId ?? null);
+  // "ברכון": the siddur's own list, narrowed to the blessings after food (and on the way).
+  const birkon = initialId === BIRKON;
+  const [openId, setOpenId] = useState<string | null>(birkon ? null : (initialId ?? null));
   const [failed, setFailed] = useState(false);
 
   // Round 14: the pack of the preferred nusach when this build has it, otherwise Sefard – said plainly.
@@ -80,7 +83,8 @@ export function SiddurScreen({ onBack, onOpenProfile, initialId }: Props) {
     return ['weekday', 'shabbat', 'holiday'];
   }, [calendar.day]);
 
-  const title = openId ? (index?.prayers.find((p) => p.id === openId)?.title ?? 'סידור') : 'סידור';
+  const home = birkon ? 'ברכון' : 'סידור';
+  const title = openId ? (index?.prayers.find((p) => p.id === openId)?.title ?? home) : home;
   const action = openId ? ACTION_FOR[openId] : undefined;
   const actionDone = action ? Boolean(actionDef(action).oncePerDay) && countToday(derived.todayLogs, derived.todayKey, action) > 0 : false;
 
@@ -89,7 +93,7 @@ export function SiddurScreen({ onBack, onOpenProfile, initialId }: Props) {
       title={title}
       subtitle={`נוסח ${nusachLabel[pack]} · עובד גם בלי אינטרנט`}
       icon="prayer"
-      onBack={openId && !initialId ? () => setOpenId(null) : onBack}
+      onBack={openId && (!initialId || birkon) ? () => setOpenId(null) : onBack}
       onOpenProfile={onOpenProfile}
     >
       {pref !== pack || NUSACH_AVAILABILITY[pref] === 'internal-review' ? (
@@ -103,7 +107,26 @@ export function SiddurScreen({ onBack, onOpenProfile, initialId }: Props) {
       {failed ? <p dir="rtl" className="text-ink-muted">לא ניתן לטעון את הסידור.</p> : null}
       {(!index || (openId && !prayer)) && !failed ? <p dir="rtl" className="text-ink-muted p-4">טוען…</p> : null}
 
-      {index && !openId
+      {index && !openId && birkon ? (
+        <Card className="px-4 pt-2 pb-1 mb-4" data-testid="birkon-list">
+          {BIRKON_IDS.map((id) => index.prayers.find((p) => p.id === id))
+            .filter((p): p is NonNullable<typeof p> => Boolean(p))
+            .map((p, i, all) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setOpenId(p.id)}
+                dir="rtl"
+                className={`w-full min-h-[60px] flex flex-row items-center gap-3 text-right ${i < all.length - 1 ? 'border-b border-line' : ''}`}
+              >
+                <span className="flex-1 text-ink text-[17px] font-black">{p.title}</span>
+                <AppIcon name="chevronLeft" size={18} color={colors.textMuted} />
+              </button>
+            ))}
+        </Card>
+      ) : null}
+
+      {index && !openId && !birkon
         ? order.map((group) => {
             const items = index.prayers.filter((p) => p.group === group);
             return (

@@ -87,7 +87,7 @@ export function OnboardingScreen() {
             </button>
           ) : null}
           <HabitPicker value={habits} onChange={setHabits} gender={profile.gender} />
-          <div className="sticky bottom-0 bg-canvas pt-4 flex flex-row gap-2">
+          <div className="sticky bottom-0 bg-canvas pt-4 pb-[calc(8px+var(--sab))] flex flex-row gap-2">
             <SecondaryButton onPress={() => setStep(1)}>חזרה</SecondaryButton>
             <PrimaryButton disabled={habits.length === 0} onPress={() => setStep(3)}>
               {habits.length === 0 ? 'בחרו הרגל אחד לפחות' : `המשך (${habits.length} נבחרו)`}

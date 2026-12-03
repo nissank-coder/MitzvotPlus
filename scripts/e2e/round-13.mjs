@@ -148,7 +148,7 @@ try {
     check(logs.length === 1 && logs[0].actionKey === 'mincha' && logs[0].minyan === true, 'U5: the choice is recorded as chosen (in a minyan)', JSON.stringify(logs.map((l) => [l.actionKey, l.minyan])));
     // The prayer-times screen: the same choice (no separate checkbox any more).
     await p.locator('[role=status] button[aria-label="סגירה"]').click();
-    await p.locator('button', { hasText: 'זמנים, סידור ומצוות היום לפי הלוח' }).click();
+    await p.locator('button', { hasText: 'זמני היום ומצוות לפי הלוח' }).click();
     await p.locator('button', { hasText: 'זמני תפילה' }).first().click();
     await p.waitForTimeout(400);
     await p.click('[aria-label="סימון: ערבית"]');

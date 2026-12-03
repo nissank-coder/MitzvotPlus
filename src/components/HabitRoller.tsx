@@ -187,10 +187,10 @@ export function HabitRoller(props: Props) {
                 <span className="text-[20px] font-medium text-ink-muted">/{cur.needed}</span>
               </span>
             )}
-            <span className="text-[19px] font-bold text-ink mt-1">{cur.title}</span>
-            <span className={`text-[14px] ${cur.done && !cur.private ? 'font-bold text-lime-ink' : 'text-ink-muted'}`}>
-              {cur.note ?? (cur.done ? 'הושלם היום' : 'היום')}
-            </span>
+            <span className="text-[20px] font-extrabold text-ink mt-1">{cur.title}</span>
+            {cur.note || (cur.done && !cur.private) ? (
+              <span className={`text-[14px] ${cur.done && !cur.private ? 'font-bold text-lime-ink' : 'text-ink-muted'}`}>{cur.note ?? 'הושלם היום'}</span>
+            ) : null}
           </h2>
           <button type="button" onClick={() => pick(sel + 1)} aria-label="התחום הבא" className="w-11 h-11 rounded-full flex items-center justify-center">
             <AppIcon name="chevronLeft" size={22} color={ds.inkMuted} />
