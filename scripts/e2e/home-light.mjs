@@ -132,6 +132,11 @@ try {
     check(played.length === 1 && /cheer/.test(played[0]), 'goal reached: the "שכוייח" recording plays once', JSON.stringify(played));
     const badge = await p.locator('[data-testid="roller-center"] [data-testid="roller-done"]').evaluate((el) => getComputedStyle(el).backgroundColor);
     check(/rgb\((3[0-9]|2[0-9]), 1[3-7][0-9], 1[0-1][0-9]\)/.test(badge) || badge.includes('31, 157, 107'), 'goal reached: the done mark is green', badge);
+    // 03.12.2026 (owner): no pop-up card after an entry – one quiet line that names it, with "ביטול".
+    const line = await p.locator('[data-testid="entry-line"]');
+    const lineText = (await line.innerText()).replace(/\s+/g, ' ');
+    const lineBox = await line.boundingBox();
+    check(/נרשם: הכרת הטוב/.test(lineText) && !/נקוד|הרגלים היום|הבא:/.test(lineText) && lineBox.height <= 52, 'an entry shows one short line (no card, points or "הבא")', `${lineText} h=${lineBox.height}`);
     await p.screenshot({ path: `${SHOTS}/05-goal-burst.png` });
     await p.locator('[role=status] button[aria-label^="ביטול"]').first().click();
     await p.waitForTimeout(500);

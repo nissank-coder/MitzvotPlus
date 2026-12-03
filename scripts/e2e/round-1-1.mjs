@@ -107,10 +107,11 @@ try {
     await p.waitForTimeout(400);
     await p.locator('main [aria-label^="+ ברכה"]').first().click();
     await p.waitForTimeout(1200);
-    const shownAtFirst = await p.locator('text=השלמת את היעד היומי').count();
+    // 03.12.2026 (owner): the goal is announced by the burst ("שכוייח!"), no longer by a card.
+    const shownAtFirst = await p.locator('[data-testid="goal-burst-title"]', { hasText: 'יעד הברכות' }).count();
     check(shownAtFirst === 1, 'R2: reaching the goal on the blessings screen shows the message', String(shownAtFirst));
     await p.waitForTimeout(7500);
-    check((await p.locator('text=השלמת את היעד היומי').count()) === 0, 'R2: the message disappears by itself (no permanent banner)');
+    check((await p.locator('[data-testid="goal-burst"], [data-testid="entry-line"]').count()) === 0, 'R2: the message disappears by itself (no permanent banner)');
     await ctx.close();
   }
 
@@ -125,7 +126,8 @@ try {
     await p.waitForTimeout(500);
     await p.click('[data-testid="roller-blessing"]');
     await p.waitForTimeout(900);
-    const t = await toastText(p);
+    // 03.12.2026 (owner): the goal is announced by the burst ("שכוייח!"); the line under it only names the entry.
+    const t = await p.locator('[data-testid="goal-burst-title"]').innerText({ timeout: 3000 }).catch(() => '');
     check(/יעד הברכות/.test(t), 'R3: the 100th blessing from Home announces the goal', t);
     await ctx.close();
   }
@@ -138,8 +140,9 @@ try {
     await p.click('[data-testid="prayer-mincha"]');
     await p.locator('[role=dialog] button', { hasText: 'מנחה ביחידות' }).click(); // round 13 (U5): the minyan choice
     await p.waitForTimeout(900);
+    // 03.12.2026 (owner): no pop-up card – partial progress is shown by the roller, the line names the entry.
     const t = await toastText(p);
-    check(/תפילה אחת מתוך שלוש היום/.test(t), 'P1: the toast reports partial progress of the habit (round 14: in everyday words)', t);
+    check(/נרשם: מנחה/.test(t) && !/מתוך/.test(t), 'P1: one quiet line names the entry, without the old card', t);
     check((await p.locator('[aria-label="שלוש תפילות: 1 מתוך 3"]').count()) === 1, 'P1: the habit row shows its partial progress (1 of 3)');
     await ctx.close();
   }
