@@ -54,7 +54,12 @@ p.on('pageerror', (e) => errors.push(e.message));
 p.on('console', (m) => m.type() === 'error' && !/status of 403/.test(m.text()) && errors.push(m.text()));
 const settle = () => p.waitForTimeout(800);
 const text = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
-const tab = (label) => p.locator('nav button', { hasText: label }).click();
+// The personal area (profile, settings, account) opens from the avatar in the header.
+// The avatar is not shown inside the personal area itself, so open it only when not already there.
+const openMe = async () => {
+  if (await p.locator('[data-testid=account-section]').count()) return;
+  await p.locator('[data-testid=avatar]').first().click();
+};
 const ls = () => p.evaluate(() => Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])));
 const signIn = async (email, wrongFirst = false) => {
   await p.fill('#acct-email', email);
@@ -71,7 +76,7 @@ const signIn = async (email, wrongFirst = false) => {
   await settle();
 };
 const toAccountSection = async () => {
-  await tab('אני');
+  await openMe();
   await settle();
   await p.locator('[data-testid=account-section]').scrollIntoViewIfNeeded();
 };
@@ -114,7 +119,7 @@ try {
   await settle();
   store = await ls();
   check(store.mitzvot_plus_active_space === 'guest', '2: after sign-out the guest\'s data is shown');
-  check((await text()).includes('אורח בודק') || (await (async () => { await tab('אני'); await settle(); return (await text()).includes('אורח בודק'); })()), '2: the guest\'s name is back on screen');
+  check((await text()).includes('אורח בודק') || (await (async () => { await openMe(); await settle(); return (await text()).includes('אורח בודק'); })()), '2: the guest\'s name is back on screen');
   check(Object.keys(store).some((k) => k.startsWith('mitzvot_plus_state_v1@user:') && JSON.parse(store[k]).userName === 'חשבון א'), '2: the account\'s data is kept separately on the device');
   check(!Object.values(store).some((v) => v?.includes('access_token')), '2: no session token in the browser storage');
 

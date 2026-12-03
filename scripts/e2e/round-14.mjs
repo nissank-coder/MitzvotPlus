@@ -76,8 +76,13 @@ async function block(fn) {
     failures.push(`exception: ${e.message.split('\n')[0]}`);
   }
 }
+// Design v2.1 navigation: the learning screen opens from "סידור ולימוד" → "הלימוד שלי".
+const openLearning = async (p) => {
+  await p.click('[data-testid="tab-library"]');
+  await p.locator('button', { hasText: 'הלימוד שלי' }).first().click();
+};
 const openReader = async (p) => {
-  await p.click('[aria-label^="לימוד יומי"]');
+  await openLearning(p);
   await p.click('[aria-label="קריאה: הלכה יומית"]');
 };
 
@@ -86,16 +91,21 @@ try {
   await block(async () => {
     const before = JSON.parse(fs.readFileSync('scripts/e2e/fixtures/existing-user-main-b0c7e22.json', 'utf8'));
     const { p, ctx } = await open(before);
-    check((await p.locator('[aria-label="ההרגלים שלי"]').innerText()).includes('הכרת הטוב'), 'E: the weekly habit is still there');
-    check((await p.locator('[aria-label^="100 ברכות"]').getAttribute('aria-label'))?.includes('מתוך 50'), 'E: the blessing goal (50) is kept');
-    await p.locator('[aria-label="ההרגלים שלי"] button', { hasText: 'שינוי' }).click();
+    // Design v2.1: the habits are in "כל התחומים"; the blessing goal is on the "100 ברכות" tile of
+    // "סידור ולימוד" (this user has a blessing habit, so the roller has no separate 100-ring).
+    await p.click('[data-testid="all-domains-open"]');
+    await p.click('[data-testid="all-domains"] [data-testid="edit-habits"]');
+    // A weekly habit is not a ring of today; the editor shows it is still one of the user's habits.
+    check((await p.locator('[role=dialog] [aria-pressed=true]', { hasText: 'הכרת הטוב' }).count()) === 1, 'E: the weekly habit is still there');
     check((await p.locator('[role=dialog] button', { hasText: 'שמירה (3 נבחרו)' }).count()) === 1, 'E: the editor opens with all three habits');
     await p.locator('[role=dialog] button', { hasText: 'שמירה' }).click();
     await p.waitForTimeout(500);
     const after = await stored(p);
     check(JSON.stringify(after.goalHistory) === JSON.stringify(before.goalHistory), 'E: saving without a change keeps habits, frequencies and goals');
     check(after.logs.length === before.logs.length, 'E: the history is intact', `${before.logs.length} → ${after.logs.length}`);
-    await p.click('[aria-label^="לימוד יומי"]');
+    await p.click('[data-testid="tab-library"]');
+    check((await p.locator('button', { hasText: '100 ברכות' }).first().innerText()).includes('מתוך 50'), 'E: the blessing goal (50) is kept');
+    await openLearning(p);
     const suggested = await p.locator('text=נוספו כהצעה בגרסה קודמת').waitFor().then(() => true, () => false);
     check(suggested, 'E: the old default tracks are shown as suggested – not as the user\'s choice');
     await p.locator('button', { hasText: 'להשאיר אותם' }).click();
@@ -119,14 +129,14 @@ try {
     await p.click('text=מתחילים');
     await p.waitForTimeout(700);
     check((await stored(p)).learningTracks.length === 0, 'N: a new user has no learning track chosen for them');
-    await p.click('[aria-label^="הצעד הבא"]');
+    await p.click('[data-testid="roller-record"]'); // design v2.1: the roller records the habit in focus
     await p.waitForTimeout(900);
     const toast = await p.locator('[role=status]').filter({ has: p.locator('button[aria-label="סגירה"]') }).innerText().catch(() => '');
     check(/נרשם: לימוד תורה/.test(toast) && /היעד היומי הושלם|הרגל הושלם/.test(toast), 'N: the first entry completes the habit, says so, and names what was recorded', toast.replace(/\s+/g, ' '));
     await p.locator('[role=status] button[aria-label^="ביטול"]').click();
     await p.waitForTimeout(600);
     check((await stored(p)).logs.length === 0, 'N: "ביטול" removes it');
-    await p.click('[aria-label^="לימוד יומי"]');
+    await openLearning(p);
     await p.locator('[aria-label^="הוספת מסלול:"]').first().waitFor();
     check((await p.locator('[aria-label^="הוספת מסלול:"]').count()) === 3, 'N: the learning screen offers three tracks, as suggestions');
     await ctx.close();
@@ -173,7 +183,7 @@ try {
     const s = { ...onboarded(), learningTracks: ['dailyHalacha'], learningTracksChosen: true };
     const { p, ctx } = await open(s, { sefaria: () => 'abort' });
     // The screen's code is in the app (the APK); in this browser it is loaded before going offline.
-    await p.click('[aria-label^="לימוד יומי"]');
+    await openLearning(p);
     await p.locator('[aria-label="קריאה: הלכה יומית"]').waitFor();
     await ctx.setOffline(true);
     await p.click('[aria-label="קריאה: הלכה יומית"]');
