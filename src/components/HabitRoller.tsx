@@ -172,8 +172,8 @@ export function HabitRoller(props: Props) {
               <img
                 src={rollerPicture(h)}
                 alt=""
-                className="absolute left-1/2 -translate-x-1/2"
-                style={{ width: size * (center ? 0.44 : 0.52), height: size * (center ? 0.44 : 0.52), top: center ? size * 0.17 : size * 0.22 }}
+                className="absolute left-1/2 -translate-x-1/2 object-contain"
+                style={{ width: size * (center ? 0.48 : 0.58), height: size * (center ? 0.48 : 0.58), top: center ? size * 0.14 : size * 0.21 }}
               />
               {center ? (
                 <span aria-hidden="true" className="absolute inset-x-3 text-center text-[15px] font-extrabold text-ink truncate" style={{ top: size * 0.64 }} data-testid="roller-center-label">
@@ -339,7 +339,7 @@ export function AllDomainsSheet({ habits, onPick, onClose, onEditHabits }: { hab
               className={`flex flex-col items-center gap-1.5 rounded-[20px] p-3 border-2 ${h.done && !h.private ? 'border-lime-deep bg-lime-soft' : 'border-line bg-surface'}`}
               aria-label={h.private ? `${h.title}: מונה פרטי` : `${h.title}: ${Math.min(h.value, h.needed)} מתוך ${h.needed}`}
             >
-              <img src={rollerPicture(h)} alt="" className="w-12 h-12" />
+              <img src={rollerPicture(h)} alt="" className="w-12 h-12 object-contain" />
               <span className="text-[14px] font-bold text-ink text-center leading-tight">{h.short ?? h.title}</span>
               <span className="text-[12px] text-ink-muted">{h.private ? 'פרטי' : h.done ? 'הושלם' : `${Math.min(h.value, h.needed)}/${h.needed}`}</span>
             </button>

@@ -1,21 +1,21 @@
 /**
- * The roller's icons (owner's request, 03.12.2026): a richer set drawn for the wheel – shaded, with a
- * soft shadow – so a domain reads at a glance. Habits without one keep their illustration.
+ * The roller's icons: the owner's own artwork (03.12.2026), trimmed and scaled to 256px WebP.
+ * Habits without one keep their illustration.
  */
-import books from '../assets/roller/books.svg';
-import brachot from '../assets/roller/brachot.svg';
-import bread from '../assets/roller/bread.svg';
-import chesed from '../assets/roller/chesed.svg';
-import gratitude from '../assets/roller/gratitude.svg';
-import hanukkiah from '../assets/roller/hanukkiah.svg';
-import homeHeart from '../assets/roller/home-heart.svg';
-import lashon from '../assets/roller/lashon.svg';
-import personal from '../assets/roller/personal.svg';
-import prayer from '../assets/roller/prayer.svg';
-import study from '../assets/roller/study.svg';
-import tefillin from '../assets/roller/tefillin.svg';
-import tehillim from '../assets/roller/tehillim.svg';
-import tzedakah from '../assets/roller/tzedakah.svg';
+import books from '../assets/roller/books.webp';
+import brachot from '../assets/roller/brachot.webp';
+import bread from '../assets/roller/bread.webp';
+import chesed from '../assets/roller/chesed.webp';
+import gratitude from '../assets/roller/gratitude.webp';
+import hanukkiah from '../assets/roller/hanukkiah.webp';
+import homeHeart from '../assets/roller/home-heart.webp';
+import lashon from '../assets/roller/lashon.webp';
+import personal from '../assets/roller/personal.webp';
+import prayer from '../assets/roller/prayer.webp';
+import study from '../assets/roller/study.webp';
+import tefillin from '../assets/roller/tefillin.webp';
+import tehillim from '../assets/roller/tehillim.webp';
+import tzedakah from '../assets/roller/tzedakah.webp';
 
 export const ROLLER = { books, brachot, bread, chesed, gratitude, hanukkiah, homeHeart, lashon, personal, prayer, study, tefillin, tehillim, tzedakah } as const;
 
