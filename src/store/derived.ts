@@ -171,9 +171,33 @@ export function computeDerived(
     progressContext: ctx,
     challenges: challengeViews,
     joinableChallenges: joinable(state.challenges, ctx),
+    /** Review 02.12 (§5): what the user already chose and does – the signals of the suggestions. */
+    suggestionSignals: (() => {
+      const from = addDays(todayKey, -6);
+      const recent = logs.filter((l) => l.dateKey >= from && l.dateKey <= todayKey);
+      const days = (pred: (l: ActivityLog) => boolean) => new Set(recent.filter(pred).map((l) => l.dateKey)).size;
+      const domains = new Set<string>();
+      for (const h of habitsToday) {
+        const def = habitById(h.sel.id);
+        if (def) domains.add(def.domain);
+        if (h.sel.id === 'tehillim') domains.add('tehillim');
+      }
+      for (const h of weeklyHabits) {
+        const def = habitById(h.sel.id);
+        if (def) domains.add(def.domain);
+      }
+      return {
+        habitDomains: domains,
+        recentLearningDays: days((l) => metricsFor(l.actionKey).learning || l.kind === 'torah'),
+        recentBlessingDays: days((l) => l.kind === 'blessing'),
+        recentTehillim: recent.filter((l) => l.actionKey === 'tehillim').length,
+        completedIds: new Set(state.challenges.filter((e) => e.completedAt).map((e) => e.definitionId)),
+      };
+    })(),
     achievements,
     challengesCompleted,
     measureFrom,
     totalCount: logs.length,
   };
 }
+

@@ -60,7 +60,7 @@ export function TodayCard({ onOpenZmanim }: { onOpenZmanim: () => void }) {
       {chips.length ? (
         <div className="flex flex-row flex-wrap gap-1.5 mt-3">
           {chips.map((c) => (
-            <span key={c} className="px-2.5 py-1 rounded-full bg-[#FFF5DB] text-[#966500] text-[11px] font-black">
+            <span key={c} className="px-2.5 py-1 rounded-full bg-[#FFF4D9] text-[#966500] text-[11px] font-black">
               {c}
             </span>
           ))}

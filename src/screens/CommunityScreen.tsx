@@ -29,46 +29,46 @@ export function CommunityScreen({ onOpenProfile }: { onOpenProfile: () => void }
   const myRank = leaderboard.findIndex((p) => p.id === 'me') + 1;
 
   return (
-    <div className="flex-1 bg-[#F4F8FB] px-4 pb-8 pt-2">
+    <div className="flex-1 bg-[#EEF2F8] px-4 pb-8 pt-2">
       <AppHeader onProfilePress={onOpenProfile} />
 
       <div className="flex flex-row-reverse items-center gap-3 mb-4">
-        <div className="w-12 h-12 rounded-[16px] bg-[#EAF4FB] flex items-center justify-center shrink-0">
+        <div className="w-12 h-12 rounded-[16px] bg-[#EEF2F8] flex items-center justify-center shrink-0">
           <AppIcon name="community" size={24} color={colors.primary} />
         </div>
         <div className="flex-1 flex flex-col items-end">
-          <h1 dir="rtl" className="text-[#17324D] text-[24px] font-black leading-tight">
+          <h1 dir="rtl" className="text-[#17396E] text-[24px] font-black leading-tight">
             קהילה ודירוג
           </h1>
-          <p dir="rtl" className="text-[#718397] text-[13px] mt-1">
+          <p dir="rtl" className="text-[#556079] text-[13px] mt-1">
             מתקדמים יחד, בלי תחרותיות מיותרת
           </p>
         </div>
       </div>
 
       <Card className="min-h-[148px] p-5 flex flex-row items-center gap-4 mb-4 overflow-hidden">
-        <div className="w-[88px] h-[102px] rounded-[22px] bg-[#FFF5DB] flex flex-col items-center justify-center shrink-0">
+        <div className="w-[88px] h-[102px] rounded-[22px] bg-[#FFF4D9] flex flex-col items-center justify-center shrink-0">
           <AppIcon name="crown" size={30} color={colors.gold} />
-          <span className="text-[#17324D] text-[28px] font-black mt-0.5 leading-none">{myRank}</span>
-          <span className="text-[#718397] text-[11px] font-extrabold mt-1">מקום</span>
+          <span className="text-[#17396E] text-[28px] font-black mt-0.5 leading-none">{myRank}</span>
+          <span className="text-[#556079] text-[11px] font-extrabold mt-1">מקום</span>
         </div>
         <div className="flex-1 flex flex-col items-end">
-          <span dir="rtl" className="text-[#718397] text-[13px] font-bold">
+          <span dir="rtl" className="text-[#556079] text-[13px] font-bold">
             הדירוג השבועי שלך
           </span>
-          <span dir="rtl" className="text-[#17324D] text-[27px] font-black mt-1 leading-tight">
+          <span dir="rtl" className="text-[#17396E] text-[27px] font-black mt-1 leading-tight">
             {myWeeklyPoints.toLocaleString('he-IL')} נקודות
           </span>
           <div className="flex flex-row-reverse gap-2 mt-3 flex-wrap">
-            <div className="flex flex-row-reverse items-center gap-1 px-2 py-[5px] rounded-full bg-[#F4F8FB]">
+            <div className="flex flex-row-reverse items-center gap-1 px-2 py-[5px] rounded-full bg-[#EEF2F8]">
               <AppIcon name="flame" size={15} color={colors.coral} />
-              <span dir="rtl" className="text-[#718397] text-[10px] font-bold">
+              <span dir="rtl" className="text-[#556079] text-[10px] font-bold">
                 {derived.activityStreak} ימי רצף
               </span>
             </div>
-            <div className="flex flex-row-reverse items-center gap-1 px-2 py-[5px] rounded-full bg-[#F4F8FB]">
+            <div className="flex flex-row-reverse items-center gap-1 px-2 py-[5px] rounded-full bg-[#EEF2F8]">
               <AppIcon name="chart" size={15} color={colors.primary} />
-              <span dir="rtl" className="text-[#718397] text-[10px] font-bold">
+              <span dir="rtl" className="text-[#556079] text-[10px] font-bold">
                 {derived.week.total} מצוות השבוע
               </span>
             </div>
@@ -80,21 +80,21 @@ export function CommunityScreen({ onOpenProfile }: { onOpenProfile: () => void }
         <HillDecoration />
         <div className="flex-1 flex flex-col items-end">
           <div className="flex flex-row-reverse items-center gap-2">
-            <span dir="rtl" className="text-[#17324D] text-[17px] font-black">
+            <span dir="rtl" className="text-[#17396E] text-[17px] font-black">
               אתגר הקהילה
             </span>
             <AppIcon name="target" size={21} color={colors.teal} />
           </div>
-          <span dir="rtl" className="text-[#718397] text-[13px] mt-1 text-right">
+          <span dir="rtl" className="text-[#556079] text-[13px] mt-1 text-right">
             יעד קבוצתי: {communityChallenge.goal.toLocaleString('he-IL')} מצוות השבוע
           </span>
-          <div className="w-full h-2 rounded-full bg-[#EAF0F4] overflow-hidden mt-3">
+          <div className="w-full h-2 rounded-full bg-[#EEF2F8] overflow-hidden mt-3">
             <div
-              className="h-full rounded-full bg-[#2AAE9B]"
+              className="h-full rounded-full bg-[#1F9D6B]"
               style={{ width: `${communityProgress * 100}%` }}
             />
           </div>
-          <span dir="rtl" className="text-[#2AAE9B] text-[11px] font-black mt-1">
+          <span dir="rtl" className="text-[#1F9D6B] text-[11px] font-black mt-1">
             {communityDone.toLocaleString('he-IL')} מתוך {communityChallenge.goal.toLocaleString('he-IL')}
           </span>
         </div>
@@ -110,8 +110,8 @@ export function CommunityScreen({ onOpenProfile }: { onOpenProfile: () => void }
             <div
               key={person.id}
               className={`min-h-[70px] flex flex-row items-center px-2 py-2 rounded-[16px] ${
-                isMe ? 'bg-[#EAF4FB]' : ''
-              } ${index < leaderboard.length - 1 ? 'border-b border-[#EAF0F4]' : ''}`}
+                isMe ? 'bg-[#EEF2F8]' : ''
+              } ${index < leaderboard.length - 1 ? 'border-b border-[#EEF2F8]' : ''}`}
             >
               <div className="w-9 flex items-center justify-center shrink-0">
                 {index < 3 ? (
@@ -119,33 +119,33 @@ export function CommunityScreen({ onOpenProfile }: { onOpenProfile: () => void }
                     <span className="text-white text-[13px] font-black">{index + 1}</span>
                   </div>
                 ) : (
-                  <span className="text-[#718397] text-[13px] font-black">{index + 1}</span>
+                  <span className="text-[#556079] text-[13px] font-black">{index + 1}</span>
                 )}
               </div>
               <div className="w-[62px] flex flex-col items-center shrink-0">
-                <span className="text-[#17324D] text-[13px] font-black">
+                <span className="text-[#17396E] text-[13px] font-black">
                   {person.weeklyPoints.toLocaleString('he-IL')}
                 </span>
-                <span className="text-[#718397] text-[9px] mt-0.5">נק׳</span>
+                <span className="text-[#556079] text-[9px] mt-0.5">נק׳</span>
               </div>
               <div className="flex-1 flex flex-row-reverse items-center gap-3">
                 <div
                   className={`w-[42px] h-[42px] rounded-full flex items-center justify-center shrink-0 ${
-                    isMe ? 'bg-[#2AAE9B]' : 'bg-[#F4F8FB]'
+                    isMe ? 'bg-[#1F9D6B]' : 'bg-[#EEF2F8]'
                   }`}
                 >
-                  <span className={`text-[13px] font-black ${isMe ? 'text-white' : 'text-[#1B6F8F]'}`}>
+                  <span className={`text-[13px] font-black ${isMe ? 'text-white' : 'text-[#1E4F96]'}`}>
                     {person.initials}
                   </span>
                 </div>
                 <div className="flex-1 flex flex-col items-end">
-                  <span dir="rtl" className="text-[#17324D] text-[15px] font-black">
+                  <span dir="rtl" className="text-[#17396E] text-[15px] font-black">
                     {person.name}
                     {isMe ? ' (אתה)' : ''}
                   </span>
                   <div className="flex flex-row-reverse items-center gap-[3px] mt-0.5">
                     <AppIcon name="flame" size={13} color={colors.coral} />
-                    <span className="text-[#718397] text-[11px] font-bold">{person.streak} ימים</span>
+                    <span className="text-[#556079] text-[11px] font-bold">{person.streak} ימים</span>
                   </div>
                 </div>
               </div>
@@ -200,7 +200,7 @@ function GroupCard({
     <button
       type="button"
       onClick={onPress}
-      className="flex-1 min-h-[174px] rounded-[22px] bg-white border border-[#DDE8EE] flex flex-col items-center justify-center p-3 card-shadow hover:border-[#2AAE9B] transition-colors"
+      className="flex-1 min-h-[174px] rounded-[22px] bg-white border border-[#E2E5EC] flex flex-col items-center justify-center p-3 card-shadow hover:border-[#1F9D6B] transition-colors"
     >
       <div
         className="w-[50px] h-[50px] rounded-[16px] flex items-center justify-center"
@@ -208,18 +208,18 @@ function GroupCard({
       >
         <AppIcon name={icon} size={25} color={color} />
       </div>
-      <span dir="rtl" className="text-[#17324D] text-[15px] font-black mt-2 text-center">
+      <span dir="rtl" className="text-[#17396E] text-[15px] font-black mt-2 text-center">
         {title}
       </span>
-      <span dir="rtl" className="text-[#718397] text-[11px] mt-1">
+      <span dir="rtl" className="text-[#556079] text-[11px] mt-1">
         {members}
       </span>
       <div
         className={`mt-3 px-3 py-1.5 rounded-full ${
-          joined ? 'bg-[#EAF7EF]' : 'bg-[#EAF4FB]'
+          joined ? 'bg-[#EAF7EF]' : 'bg-[#EEF2F8]'
         }`}
       >
-        <span className={`text-[11px] font-black ${joined ? 'text-[#4DAA78]' : 'text-[#1B6F8F]'}`}>
+        <span className={`text-[11px] font-black ${joined ? 'text-[#4DAA78]' : 'text-[#1E4F96]'}`}>
           {joined ? 'מחובר' : 'הצטרפות'}
         </span>
       </div>

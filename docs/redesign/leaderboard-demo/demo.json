@@ -1,0 +1,43 @@
+{
+  "build": "web staging build – Chromium 390×844, not a phone",
+  "server": "hosted staging",
+  "commit": "c14d820afc8de466eee9810e6838ef2695eeb53a",
+  "steps": [
+    {
+      "step": "A opens the app and signs in from the figure in the corner (personal area)",
+      "ok": true,
+      "frame": "01"
+    },
+    {
+      "step": "Friends tab: the table is offered, nothing is shared before an explicit join",
+      "ok": true,
+      "frame": "02"
+    },
+    {
+      "step": "A joins: A and B (who joined from another device) are in the table, by days only",
+      "ok": true,
+      "frame": "03"
+    },
+    {
+      "step": "\"השתתפתי היום\": A now has a day too",
+      "ok": true,
+      "frame": "04"
+    },
+    {
+      "step": "B sees A in B's own table (server, as B)",
+      "ok": true,
+      "frame": "05"
+    },
+    {
+      "step": "periods: this week / this month / since joining",
+      "ok": true,
+      "frame": "06"
+    },
+    {
+      "step": "A leaves the table: confirmation, then the days are deleted and B no longer sees A",
+      "ok": true,
+      "frame": "07"
+    }
+  ],
+  "failures": []
+}

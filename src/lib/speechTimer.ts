@@ -11,6 +11,8 @@ export type SpeechTimer = {
   resets: number;
   /** Sum of completed periods; null when unknown (data from before this field existed). */
   completedMs: number | null;
+  /** When the current period really began (a reset or the start) – the floor for a start correction. */
+  periodStart?: number;
   /** Previous state, kept briefly so a reset can be undone. */
   undo: (Omit<SpeechTimer, 'undo'> & { at: number }) | null;
 };
@@ -20,7 +22,7 @@ export const UNDO_WINDOW_MS = 10 * 60 * 1000;
 export const emptyTimer = (): SpeechTimer => ({ since: null, bestMs: 0, resets: 0, completedMs: 0, undo: null });
 
 export function startTimer(t: SpeechTimer, now: number): SpeechTimer {
-  return t.since === null ? { ...t, since: now, undo: null } : t;
+  return t.since === null ? { ...t, since: now, periodStart: now, undo: null } : t;
 }
 
 /** A screen clock may lag the stored instant by a moment (e.g. right after a reset): not a clock problem. */
@@ -42,11 +44,30 @@ export function resetTimer(t: SpeechTimer, now: number): SpeechTimer {
   void _ignored;
   return {
     since: now,
+    periodStart: now,
     bestMs: Math.max(t.bestMs, ms),
     resets: t.resets + 1,
     completedMs: t.completedMs === null ? null : t.completedMs + ms,
     undo: { ...previous, at: now },
   };
+}
+
+/** The earliest start a correction may set: a year back (a typo in the year is not a correction). */
+export const START_FIX_MAX_MS = 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * "תיקון זמן ההתחלה" (design v2.1): the user moves the start of the CURRENT period – e.g. the counter
+ * was started late. Never into the future and never more than a year back. After a reset, never
+ * before that reset (the moment the previous period ended – it is already counted in the best and the
+ * average). It can be undone like a reset (same window): the previous state is kept in `undo`.
+ */
+export function correctStart(t: SpeechTimer, at: number, now: number): SpeechTimer {
+  if (t.since === null || !Number.isFinite(at) || at > now || at === t.since) return t;
+  const floor = t.resets > 0 ? (t.periodStart ?? t.since) : now - START_FIX_MAX_MS;
+  if (at < floor) return t;
+  const { undo: _ignored, ...previous } = t;
+  void _ignored;
+  return { ...t, since: at, periodStart: t.periodStart ?? t.since, undo: { ...previous, at: now } };
 }
 
 export function canUndo(t: SpeechTimer, now: number): boolean {

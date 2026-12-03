@@ -41,3 +41,24 @@ describe('learning together – on the device', () => {
     expect(cspFor({ ...staging, VITE_WEB_SQLITE: 'true' })).toMatch(/script-src 'self' 'wasm-unsafe-eval'/);
   });
 });
+
+describe('תהילים יחד and groups (02.12.2026)', () => {
+  it('counts tehillim days for the tehillim challenge only', async () => {
+    const { localLearningDays } = await import('../backend/together');
+    const logs = [
+      { actionKey: 'tehillim', dateKey: '2026-12-02' },
+      { actionKey: 'tehillim', dateKey: '2026-12-02' },
+      { actionKey: 'tehillim', dateKey: '2026-12-03' },
+      { actionKey: 'torahStudy', dateKey: '2026-12-03' },
+    ] as const;
+    expect(localLearningDays([...logs], '2026-12-01', '2026-12-07', '2026-12-04', 'tehillim-5-of-7')).toBe(2);
+    expect(localLearningDays([...logs], '2026-12-01', '2026-12-07', '2026-12-04')).toBe(1);
+  });
+  it('says the words of the challenge', async () => {
+    const { partialText, outcomeText } = await import('../screens/TogetherScreen');
+    expect(partialText(1, 5, 'tehillim-5-of-7')).toBe('יום תהילים אחד מתוך 5 – עוד 4 ימים');
+    expect(outcomeText({ outcome: 'second', place: 3, of: 5 }, 2, 'x', 'tehillim-5-of-7')).toBe('מקום 3 מתוך 5');
+    expect(outcomeText({ outcome: 'tie', place: 1, of: 4 }, 3, 'x')).toBe('מקום ראשון במשותף מתוך 4');
+    expect(outcomeText({ outcome: 'first', place: 1, of: 2 }, 3, 'x', 'tehillim-5-of-7')).toBe('צברת יותר ימי תהילים הפעם');
+  });
+});

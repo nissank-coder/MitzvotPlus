@@ -3,7 +3,7 @@ import { AppIcon } from '../components/AppIcon';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Button, IconBadge, Num, PrivacyBadge, ScreenHeader, SectionTitle, Surface } from '../components/ds';
 import { useAppStore } from '../store/AppStore';
-import { averageMs, bestIncludingCurrent, canUndo, elapsed as timerElapsed } from '../lib/speechTimer';
+import { averageMs, bestIncludingCurrent, canUndo, elapsed as timerElapsed, START_FIX_MAX_MS } from '../lib/speechTimer';
 import { ds } from '../theme';
 import { formatTime } from '../lib/dates';
 
@@ -41,9 +41,12 @@ const short = (ms: number | null) => {
  * is right after the app returns from the background.
  */
 export function LashonHaraScreen({ onBack }: Props) {
-  const { state, startSpeech, resetSpeech, undoSpeechReset } = useAppStore();
+  const { state, startSpeech, resetSpeech, undoSpeechReset, setSpeechStart, updateSettings } = useAppStore();
   const [now, setNow] = useState(Date.now());
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [fixOpen, setFixOpen] = useState(false);
+  const [fixValue, setFixValue] = useState('');
+  const [fixError, setFixError] = useState<string | null>(null);
 
   useEffect(() => {
     const tick = () => setNow(Date.now());
@@ -65,6 +68,14 @@ export function LashonHaraScreen({ onBack }: Props) {
   const undoable = canUndo(timer, now);
   const avg = averageMs(timer);
   const best = bestIncludingCurrent(timer, now);
+  // The undo kept by the last change: a restart (resets grew) or a corrected start time.
+  const lastWasFix = undoable && timer.undo !== null && timer.undo.resets === timer.resets;
+  const onHome = state.settings.speechOnHome !== false;
+  const localInput = (ms: number) => {
+    const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60_000);
+    return d.toISOString().slice(0, 16);
+  };
+  const floor = timer.resets > 0 ? (timer.periodStart ?? timer.since ?? now) : now - START_FIX_MAX_MS;
 
   return (
     <div dir="rtl" className="flex-1 bg-canvas px-4 pb-10 pt-3 flex flex-col gap-4">
@@ -120,20 +131,90 @@ export function LashonHaraScreen({ onBack }: Props) {
       {started ? (
         <Surface as="section" aria-label="רישום מעידה" className="p-4 flex flex-col gap-3">
           {undoable ? (
-            <div className="rounded-[16px] bg-lime-soft p-3 flex flex-row items-center gap-3" role="status">
-              <span className="flex-1 text-[14px] font-bold text-ink">המונה התחיל מחדש. אפשר לבטל במשך 10 דקות.</span>
+            <div className="rounded-[16px] bg-lime-soft p-3 flex flex-row items-center gap-3" role="status" data-testid="speech-undo">
+              <span className="flex-1 text-[14px] font-bold text-ink">{lastWasFix ? 'זמן ההתחלה תוקן.' : 'המונה התחיל מחדש.'} אפשר לבטל במשך 10 דקות.</span>
               <Button variant="secondary" size="sm" icon="reset" onClick={undoSpeechReset}>
-                ביטול האיפוס
+                ביטול
               </Button>
             </div>
           ) : null}
           <div className="flex flex-col gap-1">
             <h2 className="text-[17px] font-extrabold text-ink">מעדת? זה חלק מהדרך</h2>
-            <p className="text-[14px] text-ink-muted leading-6">רישום מעידה מתחיל את המונה מחדש. השיא והממוצע נשמרים, ושום תחום אחר באפליקציה לא מושפע.</p>
+            <p className="text-[14px] text-ink-muted leading-6">"התחלה מחדש" מאפסת את המונה. השיא והממוצע נשמרים, ושום תחום אחר באפליקציה לא מושפע.</p>
           </div>
-          <Button variant="secondary" icon="reset" onClick={() => setConfirmOpen(true)}>
-            רישום מעידה ואיפוס
+          <Button variant="secondary" icon="reset" onClick={() => setConfirmOpen(true)} data-testid="speech-restart">
+            התחלה מחדש
           </Button>
+          {fixOpen ? (
+            <div className="flex flex-col gap-2 rounded-[16px] border border-line p-3" data-testid="speech-fix-form">
+              <label className="flex flex-col gap-1 text-[14px] font-bold text-ink">
+                מתי התחלת באמת?
+                <input
+                  type="datetime-local"
+                  value={fixValue}
+                  min={localInput(floor)}
+                  max={localInput(now)}
+                  onChange={(e) => (setFixValue(e.target.value), setFixError(null))}
+                  className="min-h-[48px] rounded-[14px] border border-line px-3 text-[16px] font-normal"
+                  data-testid="speech-fix-input"
+                />
+              </label>
+              {fixError ? (
+                <span className="text-[13px] font-bold text-[#B4532A]" role="alert">
+                  {fixError}
+                </span>
+              ) : null}
+              <div className="flex flex-row gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const at = new Date(fixValue).getTime();
+                    if (!Number.isFinite(at)) return setFixError('צריך לבחור תאריך ושעה.');
+                    if (at > Date.now()) return setFixError('זמן ההתחלה לא יכול להיות בעתיד.');
+                    if (at < floor) return setFixError(timer.resets > 0 ? 'לא לפני ההתחלה מחדש האחרונה.' : 'עד שנה אחורה.');
+                    setSpeechStart(at);
+                    setNow(Date.now());
+                    setFixOpen(false);
+                  }}
+                  data-testid="speech-fix-save"
+                >
+                  שמירה
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setFixOpen(false)}>
+                  ביטול
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="calendar"
+              onClick={() => (setFixValue(localInput(timer.since!)), setFixError(null), setFixOpen(true))}
+              data-testid="speech-fix"
+            >
+              תיקון זמן ההתחלה
+            </Button>
+          )}
+        </Surface>
+      ) : null}
+
+      {started ? (
+        <Surface as="section" aria-label="בבית" className="p-4">
+          <label className="min-h-[48px] flex flex-row items-center gap-3">
+            <span className="flex-1 flex flex-col">
+              <span className="text-[15px] font-extrabold text-ink">להציג את המונה במסך הבית</span>
+              <span className="text-[13px] text-ink-muted leading-5">בכחול, בלי תג ובלי נקודות. אפשר להסתיר ולהחזיר בכל רגע.</span>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="w-6 h-6 accent-[#1E4F96]"
+              checked={onHome}
+              onChange={(e) => updateSettings({ speechOnHome: e.target.checked })}
+              data-testid="speech-on-home"
+            />
+          </label>
         </Surface>
       ) : null}
 
@@ -175,9 +256,9 @@ export function LashonHaraScreen({ onBack }: Props) {
 
       <ConfirmDialog
         open={confirmOpen}
-        title="לרשום מעידה ולהתחיל מחדש?"
-        message="המונה יתחיל מאפס. אפשר לבטל במשך 10 דקות. הרישום נשמר רק במכשיר שלך."
-        confirmLabel="לרשום ולהתחיל מחדש"
+        title="להתחיל מחדש?"
+        message="המונה יתחיל מאפס. השיא והממוצע נשמרים, ואפשר לבטל במשך 10 דקות. הכל נשמר רק במכשיר שלך."
+        confirmLabel="התחלה מחדש"
         cancelLabel="ביטול"
         onConfirm={() => {
           resetSpeech();

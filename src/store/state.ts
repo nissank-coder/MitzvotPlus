@@ -9,7 +9,7 @@ import { cleanHabits } from '../lib/habits';
 import { challengeById, challengeWindow } from '../lib/challenges';
 import { logFromRemote, RemoteEvent } from '../sync/engine';
 import { GoalWire, withBlessingGoals } from '../sync/goals';
-import { emptyTimer, resetTimer, SpeechTimer, startTimer, undoReset } from '../lib/speechTimer';
+import { correctStart, emptyTimer, resetTimer, SpeechTimer, startTimer, undoReset } from '../lib/speechTimer';
 import { ActivityLog, AppSettings, AppState, Award, BlessingCategory, GoalSnapshot, HabitSelection, IconName, LogKind, UserProfile } from '../types';
 
 export const STORAGE_KEY = 'mitzvot_plus_state_v1';
@@ -278,6 +278,7 @@ export type Action =
   | { type: 'startSpeech'; now?: number }
   | { type: 'resetSpeech'; now?: number }
   | { type: 'undoSpeechReset'; now?: number }
+  | { type: 'setSpeechStart'; at: number; now?: number }
   | { type: 'toggleSavedContent'; payload: { ref: string } }
   | { type: 'setReflection'; payload: { dateKey: string; text: string } }
   | { type: 'updateGoals'; payload: Partial<Pick<AppState, 'dailyGoal' | 'weeklyGoal' | 'blessingGoal' | 'userName'>>; dateKey?: string }
@@ -406,6 +407,9 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'undoSpeechReset':
       return { ...state, speech: undoReset(state.speech, action.now ?? Date.now()) };
+
+    case 'setSpeechStart':
+      return { ...state, speech: correctStart(state.speech, action.at, action.now ?? Date.now()) };
 
     case 'toggleSavedContent': {
       const has = state.savedContent.includes(action.payload.ref);

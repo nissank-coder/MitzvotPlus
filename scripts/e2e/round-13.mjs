@@ -70,6 +70,16 @@ async function block(fn) {
     failures.push(`exception: ${e.message.split('\n')[0]}`);
   }
 }
+// Design v2.1 navigation: screens open from "סידור ולימוד"; habits are edited from "כל התחומים".
+const fromLibrary = async (p, title) => {
+  await p.click('[data-testid="tab-library"]');
+  await p.locator('button', { hasText: title }).first().click();
+  await p.waitForTimeout(400);
+};
+const editHabits = async (p) => {
+  await p.click('[data-testid="all-domains-open"]');
+  await p.click('[data-testid="all-domains"] [data-testid="edit-habits"]');
+};
 try {
   // U1 – Shabbat: tefillin not due, gratitude weekly. "Save" without a change keeps all three.
   await block(async () => {
@@ -77,7 +87,7 @@ try {
     const habits = [{ id: 'learn-daily', perWeek: 7 }, { id: 'tefillin', perWeek: 7 }, { id: 'gratitude', perWeek: 3 }];
     const { p, ctx } = await open(browser, SHABBAT, onboarded(SHABBAT, habits));
     const before = await stored(p);
-    await p.locator('[aria-label="ההרגלים שלי"] button', { hasText: 'שינוי' }).click();
+    await editHabits(p);
     await p.waitForTimeout(300);
     check((await p.locator('[role=dialog] button', { hasText: 'שמירה (3 נבחרו)' }).count()) === 1, 'U1: on Shabbat the editor starts with all three habits (weekly and not-due included)');
     await p.locator('[role=dialog] button', { hasText: 'שמירה' }).click();
@@ -93,9 +103,8 @@ try {
     let s = onboarded(NOW);
     s = reducer(s, { type: 'startSpeech' });
     const { p, ctx } = await open(browser, NOW, s);
-    await p.click('[aria-label^="שמירת הלשון"]');
-    await p.waitForTimeout(400);
-    const opener = p.locator('button', { hasText: 'רישום מעידה ואיפוס' });
+    await fromLibrary(p, 'שמירת הלשון');
+    const opener = p.locator('[data-testid="speech-restart"]');
     await opener.focus();
     await opener.click();
     await p.waitForTimeout(300);
@@ -120,7 +129,7 @@ try {
     await p.keyboard.press('Escape');
     await p.waitForTimeout(300);
     check((await dialog.count()) === 0, 'U2: Escape closes the dialog');
-    check((await focusedText()) === 'רישום מעידה ואיפוס', 'U2: the focus returns to the button that opened it', await focusedText());
+    check((await focusedText()) === 'התחלה מחדש', 'U2: the focus returns to the button that opened it', await focusedText());
     check((await p.evaluate(() => document.getElementById('root')?.hasAttribute('inert'))) === false, 'U2: the page is active again after closing');
     await ctx.close();
   });
@@ -129,8 +138,7 @@ try {
   await block(async () => {
     const NOW = iso('2026-11-24', 18);
     const { p, ctx } = await open(browser, NOW, onboarded(NOW));
-    await p.click('[aria-label="רישום תפילה: שלוש תפילות"]');
-    await p.locator('[role=dialog] button', { hasText: 'מנחה' }).click();
+    await p.click('[data-testid="prayer-mincha"]');
     const askedHere = await p.locator('[role=dialog][aria-label="פרטי הרישום: מנחה"]').waitFor({ timeout: 5000 }).then(() => true, () => false);
     check(askedHere, 'U5: a prayer chosen from a habit asks "במניין או ביחידות"');
     check((await stored(p)).logs.length === 0, 'U5: nothing is recorded before the choice');
@@ -141,7 +149,7 @@ try {
     // The prayer-times screen: the same choice (no separate checkbox any more).
     await p.locator('[role=status] button[aria-label="סגירה"]').click();
     await p.locator('button', { hasText: 'זמנים, סידור ומצוות היום לפי הלוח' }).click();
-    await p.locator('button', { hasText: 'זמני תפילה' }).click();
+    await p.locator('button', { hasText: 'זמני תפילה' }).first().click();
     await p.waitForTimeout(400);
     await p.click('[aria-label="סימון: ערבית"]');
     // The sheet is rendered after the tap: wait for it (CI timing), do not count at once.
@@ -153,11 +161,12 @@ try {
     const NOW = iso('2026-11-24', 18);
     const habits = [{ id: 'learn-daily', perWeek: 7 }, { id: 'birkat-hamazon', perWeek: 7 }];
     const { p, ctx } = await open(browser, NOW, onboarded(NOW, habits));
-    await p.locator('[aria-label^="הצעד הבא"]').dblclick();
+    await p.locator('[data-testid="roller-record"]').dblclick();
     await p.waitForTimeout(1500);
     const keys = (await stored(p)).logs.map((l) => l.actionKey);
-    check(keys.length === 1 && keys[0] === 'torahStudy', 'U5: a double tap on "הצעד הבא" records the tapped habit once – not the next one', JSON.stringify(keys));
-    check((await p.locator('[aria-label^="הצעד הבא"]').getAttribute('aria-label'))?.includes('ברכת המזון'), 'U5: afterwards the next step moves on');
+    check(keys.length === 1 && keys[0] === 'torahStudy', 'U5: a double tap on the roller card records the tapped habit once – not the next one', JSON.stringify(keys));
+    // Design v2.1: the roller never turns by itself – the done card stays, marked "נרשם היום".
+    check((await p.locator('[data-testid="roller-record"]').innerText()).includes('נרשם היום'), 'U5: afterwards the card shows "נרשם היום" (the roller does not turn by itself)');
     await ctx.close();
   });
 
@@ -172,8 +181,7 @@ try {
     check((await homeRows()) === 5, 'U6: Home shows the 5 newest entries of today');
     await p.locator('[aria-label="נרשם היום"] button', { hasText: /הצגת כל 40 הרישומים/ }).click();
     check((await homeRows()) === 40, 'U6: …and all of today on one tap', String(await homeRows()));
-    await p.click('[aria-label^="100 ברכות"]');
-    await p.waitForTimeout(400);
+    await fromLibrary(p, '100 ברכות');
     const rows = () => p.locator('button[aria-label^="ביטול הרישום: ברכה"]').count();
     check((await rows()) === 12, 'U6: the blessings list starts with 12');
     await p.locator('button', { hasText: /^הצגת עוד 20/ }).click();
@@ -193,9 +201,8 @@ try {
     let s = onboarded(NOW);
     for (let i = 0; i < 99; i += 1) s = add(s, 'blessing', iso('2026-11-24', 7) + i * 60000, '2026-11-24', { category: 'other' });
     const { p, ctx } = await open(browser, NOW, s);
-    await p.click('[aria-label^="100 ברכות"]');
-    await p.waitForTimeout(300);
-    await p.locator('main [aria-label^="+ ברכה"]').first().click();
+    await fromLibrary(p, '100 ברכות');
+    await p.locator('[aria-label^="+ ברכה"]').first().click();
     await p.waitForTimeout(900);
     check((await toastCount(p)) === 1, 'U3: reaching the goal shows the toast');
     await p.locator('button[aria-label^="ביטול הרישום: ברכה"]').first().click();

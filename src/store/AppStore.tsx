@@ -40,6 +40,11 @@ export type Celebration = {
   /** Exactly the entries this feedback is about (saved / habit / goal): "ביטול" removes these. */
   logIds?: string[];
   logTitle?: string;
+  /**
+   * Design v2.1: everything one action achieved, in ONE celebration – an achievement, a challenge,
+   * a new level reached by the same entry each become a line here instead of a new toast.
+   */
+  lines?: string[];
 };
 
 export type CalendarState = {
@@ -83,11 +88,15 @@ type StoreValue = {
   dismissCelebration: () => void;
   addAction: (key: ActionKey, options?: ActionOptions) => void;
   addBlessing: (category: BlessingCategory, title?: string) => void;
+  /** "כמה יחד" (design v2.1): n blessings at once, each its own entry (each can be removed). */
+  addBlessings: (n: number) => void;
   backfill: (inputs: Array<{ key: ActionKey; dateKey: string; title?: string }>, days: string[]) => void;
   removeLog: (id: string) => void;
   startSpeech: () => void;
   resetSpeech: () => void;
   undoSpeechReset: () => void;
+  /** "תיקון זמן ההתחלה": moves the start of the current period (rules in lib/speechTimer correctStart). */
+  setSpeechStart: (at: number) => void;
   /**
    * Points an action would get if recorded now – from the same engine as the totals, so the
    * number on a button always matches what is recorded (0 if it would be a duplicate or capped).
@@ -292,13 +301,14 @@ export function AppStoreProvider({ children }: PropsWithChildren): React.ReactEl
     const extra = first ? `הישג חדש: ${first.def.title}` : `אתגר הושלם: ${done[0]!.def.title}`;
     // An achievement earned by the entry just recorded joins that entry's feedback (which may carry
     // the goal message and "ביטול") instead of replacing it.
+    const more = [...ready.map((a) => `הישג חדש: ${a.def.title}`), ...done.map((c) => `אתגר הושלם: ${c.def.title}`)];
     setCelebration((prev) =>
       prev && at - prev.id < 2000
-        ? { ...prev, detail: prev.detail ? `${prev.detail} · ${extra}` : extra }
+        ? { ...prev, kind: prev.kind === 'saved' ? 'award' : prev.kind, lines: [...(prev.lines ?? []), ...more] }
         : first
-          ? { id: at, kind: 'award', title: extra, detail: first.def.explanation }
+          ? { id: at, kind: 'award', title: extra, detail: first.def.explanation, lines: more.length > 1 ? more.slice(1) : undefined }
           : // Round 14: what was actually done, and what next (review v4 §5).
-            { id: at, kind: 'challenge', title: extra, detail: `${done[0]!.value} מתוך ${done[0]!.target} · אפשר לבחור אתגר נוסף במסלולים` },
+            { id: at, kind: 'challenge', title: extra, detail: `${done[0]!.value} מתוך ${done[0]!.target} · אפשר לבחור אתגר נוסף במסלולים`, lines: more.length > 1 ? more.slice(1) : undefined },
     );
   }, [hydrated, derived, saveStatus, isLogSaved]);
 
@@ -312,11 +322,18 @@ export function AppStoreProvider({ children }: PropsWithChildren): React.ReactEl
     levelSeen.current = { space, level: now };
     if (!prev || prev.space !== space || now <= prev.level) return;
     const at = Date.now();
-    setCelebration({
-      id: at,
-      kind: 'award',
-      title: `עלית לדרגה ${now} – ${derived.level.name}!`,
-      detail: derived.level.isMax ? 'הדרגה הגבוהה ביותר' : `עוד ${derived.level.toNext.toLocaleString('he-IL')} נקודות לדרגה הבאה`,
+    // One readable event (review 02.12, §4): a level reached by the entry just recorded joins its message.
+    setCelebration((prev) => {
+      const joined = prev && at - prev.id < 3000;
+      return {
+        id: at,
+        kind: 'award',
+        title: `עלית לרמת התמדה ${now} – ${derived.level.name}!`,
+        logIds: joined ? prev.logIds : undefined,
+        logTitle: joined ? prev.logTitle : undefined,
+        detail: `עוד ${derived.level.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`,
+        lines: joined ? [prev.title, ...(prev.lines ?? [])] : undefined,
+      };
     });
   }, [hydrated, space, derived.level]);
 
@@ -482,6 +499,11 @@ export function AppStoreProvider({ children }: PropsWithChildren): React.ReactEl
       addAction,
       previewPoints,
       addBlessing: (category, title) => addAction('blessing', { category, title }),
+      addBlessings: (n) => {
+        const at = Date.now();
+        const count = Math.max(1, Math.min(50, Math.floor(n)));
+        dispatch({ type: 'addActions', payload: Array.from({ length: count }, (_, i) => inputFor('blessing', { category: 'other' }, at + i)) });
+      },
       backfill: (inputs, days) =>
         dispatch({
           type: 'addActions',
@@ -492,6 +514,7 @@ export function AppStoreProvider({ children }: PropsWithChildren): React.ReactEl
       startSpeech: () => dispatch({ type: 'startSpeech' }),
       resetSpeech: () => dispatch({ type: 'resetSpeech' }),
       undoSpeechReset: () => dispatch({ type: 'undoSpeechReset' }),
+      setSpeechStart: (at) => dispatch({ type: 'setSpeechStart', at }),
       toggleSavedContent: (ref) => dispatch({ type: 'toggleSavedContent', payload: { ref } }),
       setBlessingBundle: (sourceLogId, count) =>
         dispatch({ type: 'setBlessingBundle', payload: { sourceLogId, count, now: Date.now() } }),

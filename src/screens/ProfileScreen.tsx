@@ -1,11 +1,16 @@
 import React, { lazy, Suspense, useState } from 'react';
-import { AppHeader } from '../components/AppHeader';
+import { AvatarFigure } from '../components/Avatar';
+import { ScreenHeader } from '../components/ds';
 import { AppIcon } from '../components/AppIcon';
 import { Card } from '../components/Card';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ModalLayer } from '../components/Modal';
 import { ProfileFields } from '../components/ProfileFields';
-import { COMMUNITY_ENABLED, DEMO_CONTENT, NOTIFICATIONS_ENABLED } from '../config/features';
+import { COMMUNITY_ENABLED, DEMO_CONTENT } from '../config/features';
+import { REFUSED_TEXT, useReminderControl } from '../components/ReminderOffer';
+import { REMINDER_STYLES, REMINDER_TIMES, ReminderStyle, reminderText } from '../lib/reminders';
+import { Segmented } from '../components/Segmented';
+import { ILL } from '../lib/illustrations';
 import { hebrewYear } from '../lib/dates';
 import { useAppStore } from '../store/AppStore';
 import { BUILD_INFO } from '../config/buildInfo';
@@ -18,7 +23,7 @@ const AccountSection = BACKEND_ENABLED ? lazy(() => import('../components/Accoun
 import { colors } from '../theme';
 import { IconName } from '../types';
 
-export function ProfileScreen() {
+export function ProfileScreen({ onBack = () => undefined }: { onBack?: () => void }) {
   const { state, derived, updateSettings, updateGoals, updateProfile, loadDemo, resetAll } = useAppStore();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [demoConfirmOpen, setDemoConfirmOpen] = useState(false);
@@ -28,23 +33,23 @@ export function ProfileScreen() {
 
   return (
     <div className="flex-1 bg-canvas px-4 pb-8 pt-2">
-      <AppHeader />
+      <ScreenHeader title="האזור האישי" subtitle="פרופיל, הגדרות ופרטיות" onBack={onBack} />
 
       <Card className="p-5 flex flex-col items-center mb-5">
-        <div className="w-[82px] h-[82px] rounded-full bg-brand flex items-center justify-center border-4 border-[#E8F8F4]">
-          <span className="text-white text-[32px] font-black">{state.userName.charAt(0)}</span>
-        </div>
+        <span className="rounded-full border-4 border-brand-soft" data-testid="profile-avatar">
+          <AvatarFigure gender={state.profile.gender} size={82} />
+        </span>
         <h1 className="text-ink text-[24px] font-black mt-3">{state.userName}</h1>
         <p dir="rtl" className="text-ink-muted text-[13px] mt-1">
           חבר במצוות+ מאז {memberYear} · שלב {derived.stage.index}: {derived.stage.name}
         </p>
         <div className="w-full flex flex-row-reverse items-center justify-around mt-5 pt-4 border-t border-line">
           <ProfileStat value={derived.totalPoints.toLocaleString('he-IL')} label="נקודות התמדה" />
-          <div className="w-px h-[34px] bg-[#EAF0F4]" />
+          <div className="w-px h-[34px] bg-[#EEF2F8]" />
           <ProfileStat value={`${derived.activityStreak}`} label="ימי רצף" />
-          <div className="w-px h-[34px] bg-[#EAF0F4]" />
+          <div className="w-px h-[34px] bg-[#EEF2F8]" />
           <ProfileStat value={`${derived.todayCount}`} label="פעולות היום" />
-          <div className="w-px h-[34px] bg-[#EAF0F4]" />
+          <div className="w-px h-[34px] bg-[#EEF2F8]" />
           <ProfileStat value={derived.consistency === null ? "—" : `${derived.consistency}%`} label={derived.consistency === null ? "עקביות: עוד אין בסיס" : "עקביות (30 יום)"} />
         </div>
       </Card>
@@ -74,16 +79,7 @@ export function ProfileScreen() {
         הגדרות
       </p>
       <Card className="px-4 mb-5">
-        {/* Hidden until reminders exist (D12): a toggle that does nothing would mislead. */}
-        {NOTIFICATIONS_ENABLED ? (
-        <SettingRow icon="bell" title="תזכורות יומיות" subtitle="יעדים, לימוד וברכות">
-          <ToggleSwitch
-            checked={state.settings.notifications}
-            onChange={(notifications) => updateSettings({ notifications })}
-            label="תזכורות יומיות"
-          />
-        </SettingRow>
-        ) : null}
+        <ReminderRow />
         {/* Only meaningful with a community (D09). */}
         {COMMUNITY_ENABLED ? (
         <SettingRow icon="lock" title="פרופיל פרטי" subtitle="הדירוג מוצג בשם פרטי בלבד">
@@ -225,6 +221,66 @@ export function ProfileScreen() {
           onClose={() => setGoalsOpen(false)}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * The daily reminder (review 02.12.2026, §D): off until the user turns it on; the permission is
+ * asked at that moment. Where it cannot be delivered (the web) the row says so and stays off.
+ */
+function ReminderRow() {
+  const c = useReminderControl();
+  const subtitle = !c.available
+    ? 'זמין באפליקציה בטלפון'
+    : c.enabled
+      ? `פעם ביום ב-${c.prefs!.time}, רק אם עוד לא נרשם דבר. לא בשבת ובחג`
+      : 'כבויה. תזכורת אחת ביום לכל היותר';
+  return (
+    <>
+      <SettingRow icon="bell" title="תזכורת יומית" subtitle={subtitle}>
+        {c.available ? <ToggleSwitch checked={c.enabled} onChange={(on) => (on ? void c.enable() : c.disable())} label="תזכורת יומית" /> : null}
+      </SettingRow>
+      {c.available && c.enabled ? (
+        <label dir="rtl" className="flex flex-row items-center justify-between gap-3 py-2 text-[14px] text-ink border-b border-line">
+          <span>שעת התזכורת</span>
+          <select value={c.prefs!.time} onChange={(e) => c.setTime(e.target.value)} className="min-h-[44px] rounded-xl border border-line bg-surface px-3 text-[15px]" data-testid="reminder-time">
+            {REMINDER_TIMES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {c.available && c.enabled ? <ReminderStyleRow /> : null}
+      {c.refused ? (
+        <p dir="rtl" className="text-[13px] text-ink-muted py-2" data-testid="reminder-refused">
+          {REFUSED_TEXT}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** Wording of the reminder (design v2.1), with a preview of how it will look. */
+function ReminderStyleRow() {
+  const { state, updateSettings } = useAppStore();
+  const style = state.settings.reminderStyle ?? 'plain';
+  const preview = reminderText(style, state.profile.gender);
+  return (
+    <div dir="rtl" className="flex flex-col gap-2 py-2 border-b border-line">
+      <span className="text-[14px] text-ink">סגנון פנייה</span>
+      <Segmented label="סגנון פנייה" value={style} options={REMINDER_STYLES} onChange={(v) => updateSettings({ reminderStyle: v as ReminderStyle })} />
+      <span className="text-[13px] text-ink-muted">כך זה ייראה</span>
+      <div className="rounded-[16px] bg-canvas border border-line p-3 flex flex-row items-start gap-2.5" data-testid="reminder-preview">
+        <img src={ILL.logo} alt="" className="w-8 h-8" />
+        <span className="flex flex-col">
+          <span className="text-[13px] font-bold text-ink">{preview.title}</span>
+          <span className="text-[14px] text-ink">{preview.body}</span>
+        </span>
+      </div>
+      <span className="text-[12px] text-ink-muted">לא נשלחת תזכורת על משהו שכבר סימנת היום, ולא בשבת ובחג. במסך הנעילה מופיע טקסט כללי בלבד.</span>
     </div>
   );
 }

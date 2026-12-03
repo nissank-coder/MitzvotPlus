@@ -41,7 +41,7 @@ export function GoalsScreen({ onBack, onOpenProfile, onOpenBlessings, onOpenTora
       <FeatureHeader title="התקדמות ויעדים" subtitle="התמונה הגדולה של המסע שלך" icon="target" onBack={onBack} />
 
       <Card className="min-h-[160px] p-5 flex flex-row items-center gap-4 mb-4 overflow-hidden">
-        <div className="w-[72px] h-[72px] rounded-full bg-[#FFF5DB] flex items-center justify-center shrink-0">
+        <div className="w-[72px] h-[72px] rounded-full bg-[#FFF4D9] flex items-center justify-center shrink-0">
           <AppIcon name="crown" size={36} color={colors.gold} />
         </div>
         <div className="flex-1 flex flex-col items-end">
@@ -57,11 +57,9 @@ export function GoalsScreen({ onBack, onOpenProfile, onOpenBlessings, onOpenTora
             </span>
           ) : null}
           <span dir="rtl" className="text-ink-muted text-[11px] mt-1">
-            {level.isMax
-              ? `הגעת לדרגה הגבוהה ביותר – ${level.name}`
-              : `${level.name} · עוד ${level.toNext.toLocaleString('he-IL')} נקודות לדרגה הבאה`}
+            {`${level.name} · עוד ${level.toNext.toLocaleString('he-IL')} נקודות לרמה הבאה`}
           </span>
-          <div className="w-full h-[7px] rounded-full bg-[#EAF0F4] mt-3 overflow-hidden">
+          <div className="w-full h-[7px] rounded-full bg-[#EEF2F8] mt-3 overflow-hidden">
             <div className="h-full rounded-full bg-brand" style={{ width: `${level.progress * 100}%` }} />
           </div>
         </div>
@@ -111,7 +109,7 @@ export function GoalsScreen({ onBack, onOpenProfile, onOpenBlessings, onOpenTora
               <div className="w-5 h-[125px] rounded-full bg-brand-soft overflow-hidden flex items-end">
                 {item.count > 0 && (
                   <div
-                    className={`w-full rounded-full ${item.isToday ? 'bg-[#1B6F8F]' : 'bg-brand'}`}
+                    className={`w-full rounded-full ${item.isToday ? 'bg-[#1E4F96]' : 'bg-brand'}`}
                     style={{ height: `${Math.max(8, (item.count / chartMax) * 100)}%` }}
                   />
                 )}
@@ -128,9 +126,9 @@ export function GoalsScreen({ onBack, onOpenProfile, onOpenBlessings, onOpenTora
           <p dir="rtl" className="text-ink-muted text-[13px] text-right">
             השלמת {Math.round(weeklyProgress * 100)}% מהיעד השבועי
           </p>
-          <div className="w-full h-2 rounded-full bg-[#EAF0F4] overflow-hidden mt-2">
+          <div className="w-full h-2 rounded-full bg-[#EEF2F8] overflow-hidden mt-2">
             <div
-              className="h-full rounded-full bg-[#1B6F8F] transition-all duration-300"
+              className="h-full rounded-full bg-[#1E4F96] transition-all duration-300"
               style={{ width: `${weeklyProgress * 100}%` }}
             />
           </div>
@@ -226,7 +224,7 @@ function Badge({
           {subtitle}
         </span>
         {!earned && (
-          <div className="w-full h-[5px] rounded-full bg-[#EAF0F4] mt-2 overflow-hidden">
+          <div className="w-full h-[5px] rounded-full bg-[#EEF2F8] mt-2 overflow-hidden">
             <div className="h-full rounded-full" style={{ width: `${progress * 100}%`, backgroundColor: color }} />
           </div>
         )}

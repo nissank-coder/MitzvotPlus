@@ -101,7 +101,9 @@ try {
     let s = onboarded(NOW);
     for (let i = 0; i < 99; i += 1) s = reducer(s, { type: 'addAction', payload: { key: 'blessing', category: 'other', now: iso('2026-11-24', 7) + i * 60000, dateKey: '2026-11-24' } });
     const { p, ctx } = await page(browser, prod.url, NOW, s);
-    await p.click('[aria-label^="100 ברכות"]');
+    // Design v2.1: the blessings screen opens from "סידור ולימוד".
+    await p.click('[data-testid="tab-library"]');
+    await p.locator('button', { hasText: '100 ברכות' }).first().click();
     await p.waitForTimeout(400);
     await p.locator('main [aria-label^="+ ברכה"]').first().click();
     await p.waitForTimeout(1200);
@@ -118,7 +120,10 @@ try {
     let s = onboarded(NOW);
     for (let i = 0; i < 99; i += 1) s = reducer(s, { type: 'addAction', payload: { key: 'blessing', category: 'other', now: iso('2026-11-24', 7) + i * 60000, dateKey: '2026-11-24' } });
     const { p, ctx } = await page(browser, prod.url, NOW, s);
-    await p.locator('[aria-label^="+ ברכה"]').first().click();
+    // Design v2.1: Home records a blessing from the habit roller (100 ברכות → "ברכה אחת").
+    await p.locator('[data-testid="habit-roller"] button[aria-label^="100 ברכות:"]').click();
+    await p.waitForTimeout(500);
+    await p.click('[data-testid="roller-blessing"]');
     await p.waitForTimeout(900);
     const t = await toastText(p);
     check(/יעד הברכות/.test(t), 'R3: the 100th blessing from Home announces the goal', t);
@@ -129,9 +134,9 @@ try {
   {
     const NOW = iso('2026-11-24', 18);
     const { p, ctx } = await page(browser, prod.url, NOW, onboarded(NOW));
-    await p.click('[aria-label="רישום תפילה: שלוש תפילות"]');
-    await p.locator('[role=dialog] button', { hasText: 'מנחה' }).click();
-  await p.locator('[role=dialog] button', { hasText: 'מנחה ביחידות' }).click(); // round 13 (U5): the minyan choice
+    // Design v2.1: the roller shows the three prayers; one tap on מנחה, then the minyan choice.
+    await p.click('[data-testid="prayer-mincha"]');
+    await p.locator('[role=dialog] button', { hasText: 'מנחה ביחידות' }).click(); // round 13 (U5): the minyan choice
     await p.waitForTimeout(900);
     const t = await toastText(p);
     check(/תפילה אחת מתוך שלוש היום/.test(t), 'P1: the toast reports partial progress of the habit (round 14: in everyday words)', t);
@@ -146,8 +151,10 @@ try {
     let s = onboarded(NOW);
     s = add(s, 'torahStudy', iso('2026-11-24', 16), '2026-11-24');
     const { p, ctx } = await page(browser, demo.url, NOW, s);
-    const label = await p.locator('[aria-label^="דבר תורה:"]').first().getAttribute('aria-label');
-    check(label === 'דבר תורה: לקריאה', 'R4: general learning does not mark the Dvar Torah as read', String(label));
+    // Design v2.1: Home suggests the Dvar Torah ("לקריאה") until the Dvar Torah itself was recorded.
+    if (await p.locator('[data-testid="more-suggestions"]').count()) await p.click('[data-testid="more-suggestions"]');
+    const label = (await p.locator('[data-testid="home-suggestion"]', { hasText: 'דבר תורה' }).first().innerText({ timeout: 3000 }).catch(() => '')).replace(/\s+/g, ' ');
+    check(/לקריאה/.test(label), 'R4: general learning does not mark the Dvar Torah as read', label);
     await ctx.close();
     demo.stop();
   }

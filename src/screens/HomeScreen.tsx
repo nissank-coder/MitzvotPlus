@@ -1,10 +1,16 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
+import { LevelBar } from '../components/LevelBar';
+import { AllDomainsSheet, HabitRoller, RollerHabit, rollerPicture } from '../components/HabitRoller';
+import { elapsed } from '../lib/speechTimer';
+import { ILL } from '../lib/illustrations';
+import { TopBar } from '../components/TopBar';
+import { encouragement, habitAdvances } from '../lib/encourage';
 import { BackfillSheet } from '../components/BackfillSheet';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { needsMinyanChoice, useRecordFlow } from '../components/RecordFlow';
-import { ChallengeCard, HabitEditorSheet } from '../components/gameplay';
-import { Button, HabitMark, IconBadge, Meter, Num, Ring, SectionTitle, Surface } from '../components/ds';
+import { HabitEditorSheet } from '../components/gameplay';
+import { Button, IconBadge, Meter, Num, SectionTitle, Surface } from '../components/ds';
 import { UnsavedMark } from '../components/SaveStatusBanner';
 import { TodayCard } from '../components/TodayCard';
 import { TodayPlanCard } from '../components/TodayPlanCard';
@@ -14,15 +20,18 @@ import { formatTime } from '../lib/dates';
 import { habitById, recordPlan } from '../lib/habits';
 import { useAppStore } from '../store/AppStore';
 import { partialPhrase } from '../store/feedback';
+import { ReminderOffer } from '../components/ReminderOffer';
 import { ds } from '../theme';
 import { FeatureKey } from '../types';
 
 type Props = {
-  onOpenFeature: (feature: Exclude<FeatureKey, null>) => void;
+  onOpenFeature: (feature: Exclude<FeatureKey, null>, param?: string) => void;
   onOpenProfile: () => void;
   onOpenProgress: () => void;
   onOpenTracks: () => void;
   onQuickAdd: () => void;
+  /** "לומדים יחד" (social builds only; the card's code is loaded by App, never in a production build). */
+  socialCard?: React.ReactNode;
 };
 
 /**
@@ -36,8 +45,11 @@ type Props = {
  * is never recorded without the minyan choice. The next-step button ignores a second tap for a
  * moment, so a double tap cannot record the habit that moves into its place.
  */
-export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpenTracks, onQuickAdd }: Props) {
-  const { state, derived, calendar, addAction, removeLog } = useAppStore();
+export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpenTracks, onQuickAdd, socialCard }: Props) {
+  const { state, derived, calendar, addAction, addBlessings, removeLog } = useAppStore();
+  const [allOpen, setAllOpen] = useState(false);
+  const [moreIdeas, setMoreIdeas] = useState(false);
+  const [turnTo, setTurnTo] = useState<{ id: string; at: number } | null>(null);
   const { record, choose } = useRecordFlow();
   const [backfillOpen, setBackfillOpen] = useState(false);
   const [habitsOpen, setHabitsOpen] = useState(false);
@@ -62,16 +74,13 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
   const hour = calendar.now.getHours();
   const greeting = hour < 12 ? 'בוקר טוב' : hour < 17 ? 'צהריים טובים' : 'ערב טוב';
 
-  // Double tap on "הצעד הבא" (U5): for a moment after a tap the button keeps the habit that was
-  // tapped and ignores further taps – the habit that moves into its place is not recorded.
-  const [lockedNext, setLockedNext] = useState<string | null>(null);
-  const lockRef = useRef(0);
-  useEffect(() => {
-    if (!lockedNext) return;
-    const t = window.setTimeout(() => setLockedNext(null), NEXT_STEP_LOCK_MS);
-    return () => window.clearTimeout(t);
-  }, [lockedNext]);
-  const nextHabit = lockedNext ? (habits.find((h) => h.sel.id === lockedNext) ?? habits.find((h) => !h.done)) : habits.find((h) => !h.done);
+  // The next step (review 02.12, §6): an undone habit that moves an active challenge first, then the
+  // first undone one. A habit already recorded today is never the main suggestion.
+  const activeIds = derived.challenges.filter((c) => c.state === 'active').map((c) => c.def.id);
+  const undone = habits.filter((h) => !h.done);
+  const preferred = undone.find((h) => habitAdvances(habitById(h.sel.id)?.domain, h.sel.id, activeIds)) ?? undone[0];
+  const nextHabit = preferred;
+  const cheer = encouragement({ activeChallenges: derived.challenges.filter((c) => c.state === 'active'), level: derived.level, todayGoalMet: derived.todayGoalMet });
 
   // "I did it" never records something the user did not choose (S10-01): ambiguous habits ask
   // which prayer was said, a prayer asks "in a minyan or not", other habits open their screen.
@@ -79,16 +88,10 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
     const plan = recordPlan(id);
     const def = habitById(id);
     if (!plan || !def) return;
-    if (plan.kind === 'open') onOpenFeature(plan.feature);
+    // "לקריאה" only opens – today's portion straight away; the reader records only on "קראתי".
+    if (plan.kind === 'open') onOpenFeature(plan.feature, plan.feature === 'tehillim' ? 'today' : undefined);
     else if (plan.kind === 'choose') choose(def.title, plan.actions);
     else record(plan.action);
-  };
-  const tapNext = () => {
-    if (!nextHabit) return onOpenTracks();
-    if (Date.now() < lockRef.current) return;
-    lockRef.current = Date.now() + NEXT_STEP_LOCK_MS;
-    setLockedNext(nextHabit.sel.id);
-    recordHabit(nextHabit.sel.id);
   };
   const weekGoalDays = derived.week.days.filter((d) => derived.progressContext.goalMet(d.key)).length;
 
@@ -109,39 +112,89 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
   // Round 14 (review v4 §5): the leading figure counts whole habits; partial progress is said too.
   const inProgress = habits.find((h) => !h.done && h.needed > 1 && h.value > 0);
 
+  // The wheel (design v2.1): the chosen habits; 100 ברכות when it is not one of them; the private
+  // speech counter once started (and not hidden from home); a seasonal domain while it is relevant.
+  const hasBlessingHabit = habits.some((h) => h.sel.id === 'blessings-20' || h.sel.id === 'blessings-50');
+  const speech = state.speech;
+  const speechMs = speech.since !== null ? elapsed(speech, calendar.now.getTime()).ms : 0;
+  const speechDays = Math.floor(speechMs / 86_400_000);
+  const speechHours = Math.floor((speechMs % 86_400_000) / 3_600_000);
+  const speechText = speech.since === null ? null : speechDays > 0 ? `${speechDays === 1 ? 'יום' : `${speechDays} ימים`} ו־${speechHours} שעות` : `${speechHours} שעות`;
+  const candles = calendar.day.chanukahCandles;
+  const litToday = derived.todayLogs.some((l) => l.actionKey === 'chanukahCandles');
+  const domains: RollerHabit[] = [
+    ...habits.map((h) => ({ id: h.sel.id, title: h.title, short: SHORT[h.sel.id], value: h.value, needed: h.needed, done: h.done })),
+    ...(hasBlessingHabit
+      ? []
+      : [{ id: 'brachot-100', kind: 'brachot' as const, title: '100 ברכות', short: 'ברכות', value: derived.blessingTotal, needed: state.blessingGoal, done: derived.blessingTotal >= state.blessingGoal, note: `יעד אישי: ${state.blessingGoal}` }]),
+    ...(speech.since !== null && state.settings.speechOnHome !== false
+      ? [{ id: 'lashon', kind: 'lashon' as const, private: true, title: 'שמירת הלשון', short: 'לשון', value: speechHours, needed: 24, done: false, note: 'מונה פרטי · מאז ההתחלה האחרונה' }]
+      : []),
+    ...(candles ? [{ id: 'chanukah', kind: 'chanukah' as const, title: `נר ${candles} של חנוכה`, short: 'חנוכה', value: litToday ? 1 : 0, needed: 1, done: litToday }] : []),
+  ];
+  const suggestions: Array<{ key: string; title: string; sub: string; action: string; picture: string; onPress: () => void }> = [
+    ...undone
+      .filter((h) => h.sel.id !== nextHabit?.sel.id)
+      .map((h) => ({
+        key: h.sel.id,
+        title: h.title,
+        sub: h.needed > 1 ? `עוד ${h.needed - h.value} להיום` : 'עוד לא נרשם היום',
+        action: 'לכרטיס',
+        picture: rollerPicture({ id: h.sel.id, title: h.title, value: 0, needed: 1, done: false }),
+        onPress: () => setTurnTo({ id: h.sel.id, at: Date.now() }),
+      })),
+    ...derived.weeklyHabits
+      .filter((h) => !h.doneToday && h.daysThisWeek < h.perWeek)
+      .map((h) => ({
+        key: `weekly-${h.sel.id}`,
+        title: h.title,
+        sub: `${Math.min(h.daysThisWeek, h.perWeek)} מתוך ${h.perWeek} השבוע`,
+        action: actionLabel(h.sel.id, 1).text,
+        picture: rollerPicture({ id: h.sel.id, title: h.title, value: 0, needed: 1, done: false }),
+        onPress: () => recordHabit(h.sel.id),
+      })),
+    ...(DVAR_TORAH_AVAILABLE && !derived.torahCompletedToday ? [{ key: 'torah', title: 'דבר תורה', sub: 'לימוד קצר להיום', action: 'לקריאה', picture: ILL.parasha, onPress: () => onOpenFeature('torah') }] : []),
+    ...(!derived.learnedToday ? [{ key: 'learning', title: 'לימוד קצר להיום', sub: 'הלכה יומית ומסלולי לימוד', action: 'לקריאה', picture: ILL.study, onPress: () => onOpenFeature('learning') }] : []),
+    ...(activeChallenge
+      ? [{ key: 'challenge', title: activeChallenge.def.title, sub: 'האתגר הפעיל שלך', action: 'לאתגר', picture: ILL.trophy, onPress: onOpenTracks }]
+      : derived.joinableChallenges.length > 0
+        ? [{ key: 'challenge', title: derived.joinableChallenges[0]!.title, sub: 'אתגר מוצע לשבוע', action: 'לאתגרים', picture: ILL.trophy, onPress: onOpenTracks }]
+        : []),
+  ];
+
   return (
     <div dir="rtl" className="flex-1 bg-canvas px-4 pb-10 pt-3 flex flex-col gap-3.5">
-      {/* 1. Who and when */}
-      <header className="flex flex-row items-center justify-between gap-3">
-        <div className="flex flex-col min-w-0">
-          <h1 className="text-[21px] font-extrabold text-ink leading-tight truncate">
-            {greeting}, {state.userName}
-          </h1>
-          <span className="text-[13px] text-ink-muted">
-            {calendar.day.hebrewDate}
-            {calendar.day.parsha ? ` · ${calendar.day.parsha}` : ''}
-          </span>
-          {/* The level, visible on the first screen (owner's request, 28.11.2026); tap for the details. */}
-          <button
-            type="button"
-            onClick={onOpenProgress}
-            className="self-start mt-1 inline-flex flex-row items-center gap-1.5 rounded-full bg-brand-soft text-brand px-3 min-h-[44px] -my-1.5 text-[13px] font-extrabold"
-            aria-label={`דרגה ${derived.level.level} – ${derived.level.name}. להתקדמות`}
-            data-testid="home-level"
-          >
-            <AppIcon name="star" size={14} color={ds.brand} strokeWidth={2.4} />
-            דרגה <Num>{derived.level.level}</Num> · {derived.level.name}
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenProfile}
-          aria-label="אני – פרופיל והגדרות"
-          className="w-12 h-12 rounded-full bg-brand-soft text-brand font-extrabold text-[17px] shrink-0 border-2 border-surface"
-        >
-          {state.userName.slice(0, 1)}
-        </button>
-      </header>
+      {/* 1. Who and when – the redesign's top bar: name, points, the figure into the personal area */}
+      <TopBar onOpenProfile={onOpenProfile} onOpenProgress={onOpenProgress} />
+      <div className="flex flex-col -mt-1">
+        <h1 className="text-[21px] font-bold text-ink leading-tight truncate">
+          {greeting}, {state.userName}
+        </h1>
+        <span className="text-[14px] text-ink-muted">
+          {calendar.day.hebrewDate}
+          {calendar.day.parsha ? ` · ${calendar.day.parsha}` : ''}
+        </span>
+      </div>
+      {/* 1b. Personal progress – one level, its bar and the distance to the next (review 02.12, §3–4) */}
+      <Surface tone="brand" as="section" aria-label="ההתקדמות שלי" className="!bg-brand-deep px-4 py-3 flex flex-col gap-2.5 rounded-[22px] shadow-[0_8px_22px_rgba(23,57,110,0.25)]">
+        <LevelBar level={derived.level} onOpen={onOpenProgress} onBrand />
+        {derived.hasHabits ? (
+          <div className="flex flex-row items-center gap-3 text-[14px]">
+            <span className="flex-1">
+              השבוע: <span className="text-[17px] font-bold">{weekGoalDays}</span> ימי יעד
+            </span>
+            <span className="flex flex-row items-center gap-1.5 text-on-brand-muted">
+              <span aria-hidden="true" className="w-2 h-2 rounded-full bg-lime" />
+              {derived.goalStreak > 0 ? `רצף ${derived.goalStreak} ימים` : derived.bestGoalStreak > 0 ? 'חוזרים לקצב – כל יום נספר' : 'רצף מתחיל היום'}
+            </span>
+          </div>
+        ) : null}
+        {cheer ? (
+          <p className="text-[13px] font-bold text-lime" data-testid="home-encouragement">
+            {cheer}
+          </p>
+        ) : null}
+      </Surface>
 
       {pending.length > 0 ? (
         <button type="button" onClick={() => setBackfillOpen(true)} className="w-full rounded-[var(--radius-card)] bg-ink text-white px-4 py-3 flex flex-row items-center gap-3 text-right">
@@ -154,64 +207,82 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
         </button>
       ) : null}
 
-      {/* 2. The one leading figure – compact: the habits I chose, and the one next step */}
-      {derived.hasHabits ? (
-        <Surface tone="brand" as="section" aria-label="היעד שלי היום" className="p-4 flex flex-col gap-3 rounded-[var(--radius-hero)]">
-          <div className="flex flex-row items-center gap-3.5">
-            <Ring value={done} max={target} size={84} stroke={9} onBrand>
-              <span className="num text-[24px] font-extrabold leading-none">
-                {done}/{target}
-              </span>
-              <span className="text-[11px] font-bold text-on-brand-muted mt-0.5">הרגלים</span>
-            </Ring>
-            <div className="flex-1 min-w-0 flex flex-col gap-1">
-              <span className="text-[12px] font-bold text-on-brand-muted">היעד שלי היום</span>
-              <span className="text-[17px] font-extrabold leading-snug">{headline}</span>
-              {inProgress && !derived.todayGoalMet ? (
-                <span className="text-[13px] font-bold text-lime" data-testid="hero-partial">
-                  בדרך: {partialPhrase(inProgress)}
-                </span>
-              ) : null}
-              <span className="flex flex-row flex-wrap items-center gap-x-3 text-[12px] text-on-brand-muted">
-                <span className="flex flex-row items-center gap-1">
-                  <span aria-hidden="true" className="w-2 h-2 rounded-full bg-lime" />
-                  {/* After a break: an invitation, never a reproach (review v4 §5) */}
-                  {derived.goalStreak > 0 ? `רצף ${derived.goalStreak} ימים` : derived.bestGoalStreak > 0 ? 'חוזרים לקצב – כל יום נספר' : 'רצף מתחיל היום'}
-                </span>
-                {derived.bestGoalStreak > 0 ? <span>שיא {derived.bestGoalStreak}</span> : null}
-              </span>
-            </div>
-          </div>
-          {nextHabit || !derived.todayGoalMet ? (
-            <div className="rounded-[16px] bg-white/10 border border-white/15 px-3 py-2.5 flex flex-row items-center gap-3">
-              <span className="flex-1 min-w-0 flex flex-col">
-                <span className="text-[12px] font-bold text-on-brand-muted">הצעד הבא</span>
-                <span className="text-[16px] font-extrabold truncate">
-                  {nextHabit ? nextHabit.title : activeChallenge ? activeChallenge.def.title : 'אתגר קטן לשבוע'}
-                </span>
-                {nextHabit && nextHabit.needed > 1 ? (
-                  <span className="flex flex-row items-center gap-2 mt-1">
-                    <Meter value={nextHabit.value} max={nextHabit.needed} onBrand label={`הצעד הבא, ${nextHabit.title}: ${nextHabit.value} מתוך ${nextHabit.needed}`} className="flex-1 max-w-[120px]" thin />
-                    <span className="text-[12px] text-on-brand-muted">
-                      <Num>{Math.min(nextHabit.value, nextHabit.needed)}</Num> מתוך <Num>{nextHabit.needed}</Num>
-                    </span>
-                  </span>
-                ) : null}
-              </span>
-              <Button
-                variant="lime"
-                icon={nextHabit && !lockedNext && actionLabel(nextHabit.sel.id, nextHabit.needed).plus ? 'plus' : undefined}
-                onClick={tapNext}
-                aria-disabled={lockedNext ? true : undefined}
-                className={lockedNext ? 'pointer-events-none' : ''}
-                aria-label={nextHabit ? `הצעד הבא – ${actionLabel(nextHabit.sel.id, nextHabit.needed).text}: ${nextHabit.title}` : 'בחירת אתגר'}
-              >
-                {lockedNext ? 'נרשם ✓' : nextHabit ? actionLabel(nextHabit.sel.id, nextHabit.needed).text : activeChallenge ? 'למסלולים' : 'בחירת אתגר'}
-              </Button>
-            </div>
+      {/* 2. Learning together – "ביחד השבוע", before the roller (design v2.1) */}
+      {socialCard}
+
+      {/* 3. The domain roller (design v2.1): "תיעוד מהיר" and "כל התחומים" above it, the card records */}
+        <div className="flex flex-row items-center gap-2">
+          <button type="button" onClick={onQuickAdd} className="min-h-[44px] px-4 rounded-full bg-brand text-white text-[15px] font-bold flex flex-row items-center gap-1.5 shadow-[0_6px_14px_rgba(30,79,150,0.28)]" aria-label="תיעוד מהיר – הוספת פעולה" data-testid="quick-log">
+            <AppIcon name="plus" size={18} color={ds.white} strokeWidth={2.6} />
+            תיעוד מהיר
+          </button>
+          {derived.hasHabits && domains.length > 1 ? (
+            <button type="button" onClick={() => setAllOpen(true)} className="min-h-[44px] px-4 rounded-full bg-surface border border-line text-ink text-[15px] font-bold" data-testid="all-domains-open">
+              כל התחומים
+            </button>
           ) : null}
-          {firstDay ? <p className="text-[12px] text-on-brand-muted">רושמים רק מה שכבר נעשה. כל רישום נשמר מיד במכשיר.</p> : null}
-        </Surface>
+          {derived.hasHabits ? (
+            <span className="mr-auto text-[13px] text-ink-muted">
+              היום{' '}
+              <span dir="ltr" className="inline-block font-bold text-ink" style={{ unicodeBidi: 'isolate' }} data-testid="home-today-count">
+                {`${done}/${target}`}
+              </span>
+            </span>
+          ) : null}
+        </div>
+      {derived.hasHabits ? (
+        <>
+          <p className="sr-only" aria-live="polite">{headline}</p>
+          {inProgress && !derived.todayGoalMet ? (
+            <span className="sr-only" data-testid="hero-partial">
+              בדרך: {partialPhrase(inProgress)}
+            </span>
+          ) : null}
+          {habits.length === 0 ? (
+            <Surface as="section" aria-label="היעד שלי היום" className="p-4 flex flex-row items-center gap-3 rounded-[22px]" data-testid="home-no-daily">
+              <img src={ILL.sun} alt="" className="w-12 h-12" />
+              <span className="flex-1 text-[16px] font-bold text-ink">{headline}</span>
+            </Surface>
+          ) : null}
+          <HabitRoller
+            habits={domains}
+            startId={nextHabit?.sel.id}
+            selectId={turnTo}
+            prayersToday={new Set(derived.todayLogs.filter((l) => !l.backfill).map((l) => l.actionKey ?? ''))}
+            locked={calendar.rest.active}
+            actionText={(id, needed) => actionLabel(id, needed).text}
+            onRecordHabit={recordHabit}
+            onRecordAction={(key) => record(key)}
+            onRecordBlessings={addBlessings}
+            onOpenBlessings={() => onOpenFeature('blessings')}
+            onOpenSpeech={() => onOpenFeature('speech')}
+            speechText={speechText}
+          />
+
+          {/* 4. Suggestions for today: two, the rest one tap away – computed from what is still open */}
+          {suggestions.length > 0 ? (
+            <section aria-label="הצעות להיום" className="flex flex-col gap-2" data-testid="home-suggestions">
+              <div className="flex flex-row items-center justify-between">
+                <h2 className="text-[16px] font-bold text-ink">הצעות להיום</h2>
+                {suggestions.length > 2 ? (
+                  <button type="button" onClick={() => setMoreIdeas((v) => !v)} aria-expanded={moreIdeas} className="min-h-[44px] px-2 text-[14px] font-bold text-brand" data-testid="more-suggestions">
+                    {moreIdeas ? 'פחות' : 'עוד הצעות'}
+                  </button>
+                ) : null}
+              </div>
+              {(moreIdeas ? suggestions : suggestions.slice(0, 2)).map((sg) => (
+                <button key={sg.key} type="button" onClick={sg.onPress} className="w-full min-h-[60px] rounded-[20px] bg-surface border border-line px-3 flex flex-row items-center gap-3 text-right shadow-[0_4px_14px_rgba(22,33,58,0.06)]" data-testid="home-suggestion">
+                  <img src={sg.picture} alt="" className="w-10 h-10" />
+                  <span className="flex-1 min-w-0 flex flex-col">
+                    <span className="text-[15px] font-bold text-ink truncate">{sg.title}</span>
+                    <span className="text-[13px] text-ink-muted truncate">{sg.sub}</span>
+                  </span>
+                  <span className="text-[14px] font-bold text-brand">{sg.action}</span>
+                </button>
+              ))}
+            </section>
+          ) : null}
+        </>
       ) : (
         <Surface tone="brand" as="section" aria-label="היעד שלי היום" className="p-4 flex flex-col gap-3 rounded-[var(--radius-hero)]">
           <span className="text-[12px] font-bold text-on-brand-muted">היעד שלי היום</span>
@@ -228,151 +299,7 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
           </div>
         </Surface>
       )}
-
-      {/* 3. Direct access, on the first screen: blessings, learning / Dvar Torah, the speech guard */}
-      <section aria-label="גישה מהירה" className="flex flex-col gap-2.5">
-        <div className="rounded-[var(--radius-card)] bg-surface border border-line px-3.5 py-3 flex flex-row items-center gap-3">
-          <button type="button" onClick={() => onOpenFeature('blessings')} className="flex-1 min-w-0 min-h-[48px] flex flex-row items-center gap-3 text-right" aria-label={`100 ברכות: ${derived.blessingTotal} מתוך ${state.blessingGoal}`}>
-            <Ring value={derived.blessingTotal} max={state.blessingGoal} size={48} stroke={6}>
-              <AppIcon name="cup" size={18} color={ds.brand} />
-            </Ring>
-            <span className="flex-1 min-w-0 flex flex-col">
-              <span className="text-[12px] font-bold text-ink-muted">100 ברכות</span>
-              <span className="text-[19px] font-extrabold text-ink leading-tight">
-                <Num>{derived.blessingTotal}</Num>
-                <span className="text-[14px] font-bold text-ink-muted">
-                  {' '}
-                  מתוך <Num>{state.blessingGoal}</Num>
-                </span>
-              </span>
-            </span>
-          </button>
-          <Button variant="primary" size="sm" icon="plus" onClick={() => record('blessing')} aria-label="+ ברכה – רישום ברכה אחת">
-            ברכה
-          </Button>
-        </div>
-        <div className="grid grid-cols-3 gap-2.5">
-          {/* Round 1.1 (R4): the Dvar Torah is "done" only when the Dvar Torah itself was recorded –
-              general learning does not mark it read. Without approved content the tile is learning. */}
-          <CoreTile
-            title={DVAR_TORAH_AVAILABLE ? 'דבר תורה' : 'לימוד יומי'}
-            value={(DVAR_TORAH_AVAILABLE ? derived.torahCompletedToday : derived.learnedToday) ? 'נרשם היום' : DVAR_TORAH_AVAILABLE ? 'לקריאה' : 'ללימוד'}
-            done={DVAR_TORAH_AVAILABLE ? derived.torahCompletedToday : derived.learnedToday}
-            icon="book"
-            onPress={() => onOpenFeature(DVAR_TORAH_AVAILABLE ? 'torah' : 'learning')}
-          />
-          <CoreTile title="שמירת הלשון" value="פרטי" icon="shield" privateTile onPress={() => onOpenFeature('speech')} />
-          <CoreTile title="כל הפעולות" value="הוספה" icon="plus" onPress={onQuickAdd} />
-        </div>
-      </section>
-
-      {/* 4. The habits as rows: what is done, what is open */}
-      {derived.hasHabits ? (
-        <Surface as="section" aria-label="ההרגלים שלי" className="px-4 pt-3 pb-1.5 flex flex-col shadow-none">
-          <SectionTitle title="ההרגלים שלי" action="שינוי" onAction={() => setHabitsOpen(true)} />
-          <ul className="flex flex-col">
-            {habits.map((h) => {
-              const label = actionLabel(h.sel.id, h.needed);
-              return (
-                <li key={h.sel.id} className="flex flex-row items-center gap-3 min-h-[56px] border-t border-line first:border-t-0">
-                  <HabitMark title={h.title} value={h.value} needed={h.needed} done={h.done} />
-                  <span className="flex-1 min-w-0 flex flex-col">
-                    <span className="text-[15px] font-bold text-ink">{h.title}</span>
-                    <span className="text-[13px] text-ink-muted">
-                      {h.needed > 1 && !h.done ? (
-                        <>
-                          <Num>{Math.min(h.value, h.needed)}</Num> מתוך <Num>{h.needed}</Num>
-                          {h.value > 0 ? ` · עוד ${h.needed - h.value}` : ''}
-                        </>
-                      ) : h.done ? (
-                        'בוצע היום'
-                      ) : (
-                        'עוד לא נרשם'
-                      )}
-                      {h.sel.perWeek < 7 ? ` · ${h.sel.perWeek} בשבוע` : ''}
-                    </span>
-                  </span>
-                  {!h.done ? (
-                    <Button variant="secondary" size="sm" icon={label.plus ? 'plus' : undefined} onClick={() => recordHabit(h.sel.id)} aria-label={`${label.text}: ${h.title}`}>
-                      {label.text}
-                    </Button>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-          {derived.weeklyHabits.length > 0 ? (
-            <div className="mt-1 mb-2 rounded-[16px] bg-canvas p-3 flex flex-col gap-1">
-              <span className="text-[12px] font-bold text-ink-muted">הרגלים שבועיים · לא חלק מהיעד היומי</span>
-              {derived.weeklyHabits.map((h) => (
-                <div key={h.sel.id} className="flex flex-row items-center gap-2 min-h-[48px]">
-                  <span className="flex-1 text-[15px] font-bold text-ink">{h.title}</span>
-                  <span className="num text-[13px] text-ink-muted">
-                    {Math.min(h.daysThisWeek, h.perWeek)}/{h.perWeek} השבוע
-                  </span>
-                  {!h.doneToday ? (
-                    <Button variant="secondary" size="sm" onClick={() => recordHabit(h.sel.id)} aria-label={`${actionLabel(h.sel.id, 1).text}: ${h.title}`}>
-                      {actionLabel(h.sel.id, 1).text}
-                    </Button>
-                  ) : (
-                    <span className="text-[13px] font-bold text-lime-ink">היום ✓</span>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : null}
-          {derived.notDueToday.length > 0 ? (
-            <span className="text-[13px] text-ink-muted pb-2">
-              לא נדרש היום (שבת/חג): {derived.notDueToday.map((h) => habitById(h.id)?.title ?? h.id).join(', ')}
-            </span>
-          ) : null}
-        </Surface>
-      ) : null}
-
-      {/* 5. The week, compact */}
-      <Surface as="section" aria-label="השבוע שלי" className="p-4 flex flex-col gap-3 shadow-none">
-        <SectionTitle title="השבוע שלי" action="התקדמות" onAction={onOpenProgress} />
-        <div className="flex flex-row items-end gap-1.5" aria-hidden="true">
-          {derived.week.days.map((d) => {
-            const met = derived.progressContext.goalMet(d.key);
-            const rest = !d.count && derived.progressContext.isRestDay(d.key);
-            return (
-              <div key={d.key} className="flex-1 flex flex-col items-center gap-1.5">
-                <span
-                  className={`w-full h-8 rounded-[10px] flex items-center justify-center ${
-                    d.isFuture ? 'border border-dashed border-[#C3CDE0]' : met ? 'bg-lime' : d.count > 0 ? 'bg-brand-soft border border-brand-line' : rest ? 'bg-canvas' : 'bg-track'
-                  }`}
-                >
-                  {met ? <AppIcon name="check" size={16} color={ds.ink} strokeWidth={3} /> : rest && !d.isFuture ? <span className="text-[11px] text-ink-muted">מנוחה</span> : null}
-                </span>
-                <span className={`text-[12px] ${d.isToday ? 'font-extrabold text-brand' : 'font-bold text-ink-muted'}`}>{d.label}</span>
-              </div>
-            );
-          })}
-        </div>
-        <p className="text-[13px] text-ink-muted leading-5">
-          <Num>{weekGoalDays}</Num> ימי יעד השבוע · ✓ היעד הושלם · כחול: יש רישום · שבת וחג אינם חסרים
-        </p>
-      </Surface>
-
-      {/* 6. At most one suggestion: the active challenge, or one to join */}
-      {activeChallenge ? (
-        <button type="button" onClick={onOpenTracks} className="text-right" aria-label={`האתגר הפעיל: ${activeChallenge.def.title}`}>
-          <ChallengeCard view={activeChallenge} compact />
-        </button>
-      ) : derived.joinableChallenges.length > 0 ? (
-        <Surface className="p-4 flex flex-row items-center gap-3 shadow-none">
-          <IconBadge name="target" tone="lime" />
-          <div className="flex-1 min-w-0 flex flex-col">
-            <span className="text-[12px] font-bold text-ink-muted">אתגר מוצע לשבוע</span>
-            <span className="text-[15px] font-extrabold text-ink">{derived.joinableChallenges[0]!.title}</span>
-            <span className="text-[13px] text-ink-muted">{derived.joinableChallenges[0]!.description}</span>
-          </div>
-          <Button variant="secondary" size="sm" onClick={onOpenTracks}>
-            למסלולים
-          </Button>
-        </Surface>
-      ) : null}
+      <ReminderOffer />
 
       {/* 7. What was recorded today – every entry reachable for a correction (U6), with undo here */}
       <Surface as="section" aria-label="נרשם היום" className="px-4 pt-3 pb-2 flex flex-col shadow-none">
@@ -480,12 +407,37 @@ export function HomeScreen({ onOpenFeature, onOpenProfile, onOpenProgress, onOpe
       />
       {backfillOpen ? <BackfillSheet days={pending} onClose={() => setBackfillOpen(false)} /> : null}
       {habitsOpen ? <HabitEditorSheet onClose={() => setHabitsOpen(false)} /> : null}
+      {allOpen ? (
+        <AllDomainsSheet
+          habits={domains}
+          onPick={(id) => {
+            setTurnTo({ id, at: Date.now() });
+            setAllOpen(false);
+          }}
+          onClose={() => setAllOpen(false)}
+          onEditHabits={() => {
+            setAllOpen(false);
+            setHabitsOpen(true);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
-/** A tap on "הצעד הבא" holds the tapped habit this long: a double tap records it once (U5). */
-const NEXT_STEP_LOCK_MS = 900;
+/** Short names under the roller's neighbours. */
+const SHORT: Record<string, string> = {
+  'three-prayers': 'תפילות',
+  'prayer-any': 'תפילה',
+  'learn-daily': 'לימוד',
+  'learn-track': 'לימוד',
+  'mitzvah-study': 'מצוות',
+  'blessings-20': 'ברכות',
+  'blessings-50': 'ברכות',
+  'birkat-hamazon': 'ברהמ״ז',
+  'speech-awareness': 'דיבור',
+};
+
 /** Today's journal on Home: the newest rows, the rest one tap away (U6). */
 const TODAY_ROWS = 5;
 
@@ -496,30 +448,9 @@ const TODAY_ROWS = 5;
 function actionLabel(habitId: string, needed: number): { text: string; plus: boolean } {
   const plan = recordPlan(habitId);
   if (plan?.kind === 'choose' || (plan?.kind === 'log' && needsMinyanChoice(plan.action))) return { text: 'רישום תפילה', plus: needed > 1 };
-  if (plan?.kind === 'open') return { text: 'פתיחה', plus: false };
+  if (plan?.kind === 'open') return { text: plan.feature === 'tehillim' ? 'לקריאה' : 'ללימוד', plus: false };
   if (needed > 1) return { text: plan?.kind === 'log' && plan.action === 'blessing' ? 'עוד ברכה' : 'עוד אחת', plus: true };
   return { text: 'רשמתי', plus: false };
 }
 
-function CoreTile(props: { title: string; value: string; icon: 'book' | 'shield' | 'plus'; done?: boolean; privateTile?: boolean; onPress: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={props.onPress}
-      aria-label={`${props.title}: ${props.value}`}
-      className="min-h-[96px] rounded-[var(--radius-card)] bg-surface border border-line p-3 flex flex-col items-start gap-1.5 text-right active:bg-brand-soft"
-    >
-      <IconBadge name={props.done ? 'check' : props.icon} tone={props.done ? 'lime' : 'brand'} size={34} />
-      <span className="text-[14px] font-extrabold text-ink leading-tight">{props.title}</span>
-      {props.privateTile ? (
-        <span className="flex flex-row items-center gap-1 text-[12px] font-bold text-brand">
-          <AppIcon name="lock" size={13} color={ds.brand} strokeWidth={2} />
-          פרטי
-        </span>
-      ) : (
-        <span className={`text-[12px] font-bold ${props.done ? 'text-lime-ink' : 'text-ink-muted'}`}>{props.value}</span>
-      )}
-    </button>
-  );
-}
 

@@ -30,6 +30,8 @@ export type FeedbackSnapshot = {
   habitsDone: number;
   goalMet: boolean;
   blessings: number;
+  /** Progress of the active personal challenges (review 02.12, §5: say which challenge an entry moved). */
+  challenges?: Readonly<Record<string, number>>;
 };
 
 export function snapshotOf(state: Pick<AppState, 'logs'>, derived: Derived): FeedbackSnapshot {
@@ -40,6 +42,7 @@ export function snapshotOf(state: Pick<AppState, 'logs'>, derived: Derived): Fee
     habitsDone: derived.habitsDoneToday,
     goalMet: derived.todayGoalMet,
     blessings: derived.blessingTotal,
+    challenges: Object.fromEntries(derived.challenges.filter((c) => c.state === 'active').map((c) => [c.enrollment.instanceId, c.value])),
   };
 }
 
@@ -68,7 +71,23 @@ export function partialPhrase(habit: { sel: { id: string }; title: string; value
   return `${habit.title}: ${v} מתוך ${habit.needed}`;
 }
 
+/**
+ * Review 02.12 (§5, §7): one message per entry that also says the points it really added (none when
+ * the daily cap was reached – never a fixed reward the engine does not give) and the challenge it
+ * moved ("זמן לתורה: 2 מתוך 3"). One entry can move more than one challenge; its points count once.
+ */
 export function feedbackFor(prev: FeedbackSnapshot, added: ActivityLog[], state: Pick<AppState, 'blessingGoal'>, derived: Derived): Feedback | null {
+  const f = baseFeedback(prev, added, state, derived);
+  if (!f) return null;
+  const extras: string[] = [];
+  const moved = derived.challenges.find((c) => c.state === 'active' && prev.challenges && c.value > (prev.challenges[c.enrollment.instanceId] ?? c.value));
+  if (moved) extras.push(`${moved.def.title}: ${Math.min(moved.value, moved.target)} מתוך ${moved.target}`);
+  const points = added.reduce((sum, l) => sum + (l.points > 0 ? l.points : 0), 0);
+  if (points > 0) extras.push(points === 1 ? 'נוספה נקודה אחת' : `נוספו ${points} נקודות`); // not "+N": in RTL it shows as "N+"
+  return extras.length ? { ...f, detail: [f.detail, ...extras].filter(Boolean).join(' · ') } : f;
+}
+
+function baseFeedback(prev: FeedbackSnapshot, added: ActivityLog[], state: Pick<AppState, 'blessingGoal'>, derived: Derived): Feedback | null {
   if (added.length === 0) return null;
   const today = added.filter((l) => l.dateKey === derived.todayKey);
   const blessingsOnly = added.every((l) => l.kind === 'blessing');

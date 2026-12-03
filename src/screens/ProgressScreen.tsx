@@ -1,3 +1,4 @@
+import { LevelBar } from '../components/LevelBar';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppIcon } from '../components/AppIcon';
 import { Card } from '../components/Card';
@@ -20,9 +21,9 @@ const CELL: Record<string, string> = {
   goal: 'bg-brand',
   partial: 'bg-[#A8DCD4]',
   open: 'bg-white border-2 border-brand',
-  empty: 'bg-[#E6EEF3]',
-  rest: 'bg-[repeating-linear-gradient(135deg,#EEF3F6_0_5px,#F8FAFB_5px_10px)] border border-dashed border-[#C4D3DC]',
-  future: 'border border-dashed border-[#C4D3DC]',
+  empty: 'bg-[#E2E5EC]',
+  rest: 'bg-[repeating-linear-gradient(135deg,#EEF3F6_0_5px,#F8FAFB_5px_10px)] border border-dashed border-[#E2E5EC]',
+  future: 'border border-dashed border-[#E2E5EC]',
   before: 'bg-canvas border border-line',
 };
 
@@ -63,7 +64,7 @@ export function ProgressScreen() {
         <span className="text-[13px] text-ink-muted">ביחס לעצמך בלבד · {derived.stage.name}</span>
       </header>
 
-      <div className="flex flex-row gap-1 bg-[#E6EEF3] rounded-[14px] p-1" role="tablist" aria-label="תקופה">
+      <div className="flex flex-row gap-1 bg-[#E2E5EC] rounded-[14px] p-1" role="tablist" aria-label="תקופה">
         {PERIODS.map((p) => (
           <button
             key={p.key}
@@ -174,9 +175,17 @@ export function ProgressScreen() {
         <p className="text-[11px] text-ink-muted">ההישגים מודדים התמדה, לא את ערכו של אדם. הישגים פרטיים לא משותפים.</p>
       </Card>
 
-      {/* Stage */}
+      {/* The level – the same calculation and bar as on the home screen (review 02.12, §4) */}
       <Card className="p-4 flex flex-col gap-2">
-        <SectionHeader title="שלב במסע" icon="target" />
+        <LevelBar level={derived.level} detailed />
+        <p className="text-[12px] leading-5 text-ink-muted">
+          נקודות נצברות מפעולות שרושמים. פתיחת האפליקציה, קריאה או הצטרפות לאתגר לא מזכות בנקודות. ביטול רישום מוריד את הנקודות שלו.
+        </p>
+      </Card>
+
+      {/* Stage – a different measure: days on which the daily goal was met */}
+      <Card className="p-4 flex flex-col gap-2">
+        <SectionHeader title="שלב במסע · ימי יעד" icon="target" />
         <span className="text-[17px] font-black text-ink">
           שלב {derived.stage.index}: {derived.stage.name}
         </span>

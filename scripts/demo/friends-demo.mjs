@@ -39,7 +39,8 @@ for (const who of ['a', 'b']) {
   await sb.rpc('unblock_user', { p_user: other });
   await sb.rpc('remove_friend', { p_user: other });
   await sb.rpc('set_share_learning', { p_share: false });
-  await sb.rpc('mark_cheers_seen');
+  const unseen = (await sb.rpc('my_cheers', { p_unseen_only: true })).data ?? [];
+  await sb.rpc('mark_cheers_seen', { p_ids: unseen.map((c) => c.id) });
   await sb.rpc('set_consent', { p_cloud_backup: false, p_social: false, p_delete_cloud_data: false });
 }
 
@@ -115,7 +116,7 @@ const visible = (u, sel) => u.p.locator(sel).first().isVisible().catch(() => fal
 const text = (u, sel) => u.p.locator(sel).first().innerText().catch(() => '');
 
 async function onboard(u, name, ashkenaz) {
-  await u.p.locator('#onboarding-name, [aria-label="אני"]').first().waitFor({ timeout: 30000 });
+  await u.p.locator('#onboarding-name, [data-testid="avatar"]').first().waitFor({ timeout: 30000 });
   if (!(await visible(u, '#onboarding-name'))) return;
   await u.p.fill('#onboarding-name', name);
   await u.p.click('text=המשך');
@@ -127,7 +128,7 @@ async function onboard(u, name, ashkenaz) {
   await pause(600);
 }
 async function signIn(u, who) {
-  await u.p.click('[aria-label="אני"]');
+  await u.p.click('[data-testid="avatar"]');
   await u.p.locator('[data-testid="password-signin"]').scrollIntoViewIfNeeded();
   await u.p.fill('input[aria-label="דוא״ל חשבון בדיקה"]', testers[who].email);
   await u.p.fill('input[aria-label="סיסמת חשבון בדיקה"]', testers[who].password);
@@ -135,9 +136,10 @@ async function signIn(u, who) {
   const asked = await u.p.locator('#onboarding-name').waitFor({ timeout: 20000 }).then(() => true, () => false);
   if (asked) await onboard(u, who === 'a' ? 'אבי' : 'בתיה', who === 'a');
 }
+// Redesign (02.12.2026): "לומדים יחד" is in the Friends tab, beside טבלת הצדיקים.
 async function openTogether(u) {
-  await u.p.click('[aria-label="מסלולים"]');
-  await u.p.click('[data-testid="together-entry"]');
+  await u.p.click('[data-testid="tab-friends"]');
+  await u.p.click('[data-testid="seg-together"]');
   await pause(2000);
 }
 
@@ -149,9 +151,10 @@ try {
     await signIn(B, 'b');
   }, async () => (await A.p.locator('text=כניסה לחשבון בדיקה').count()) === 0 && (await B.p.locator('text=כניסה לחשבון בדיקה').count()) === 0);
 
-  await step('the level is on the first screen', async () => {
+  await step('home: "רמת התמדה" with the points to the next level; before agreeing, the "לומדים יחד" card only invites', async () => {
     await A.p.click('[aria-label="היום"]');
-  }, async () => /דרגה/.test(await text(A, '[data-testid="home-level"]')));
+    await pause(2500);
+  }, async () => /רמת התמדה \d+/.test(await text(A, '[data-testid="home-level"]')) && /לרמה הבאה|השלמת את כל הרמות/.test(await text(A, '[data-testid="home-level"]')) && (await visible(A, '[data-testid="home-together-start"]')));
 
   await step('both agree to share in "לומדים יחד"', async () => {
     for (const [u, name] of [[A, 'אבי'], [B, 'בתיה']]) {
@@ -195,6 +198,9 @@ try {
     await A.p.click('[data-testid="together-share-learning"]');
     await pause(1500);
     await A.p.click('[data-testid="together-invite-friend"]');
+    await pause(1000);
+    // The new-challenge screen: learning, one friend (B already chosen) – then send.
+    await A.p.click('[data-testid="together-new-create"]');
     await pause(1500);
   }, async () => /מחכה לבתיה בתוך האפליקציה/.test(await text(A, '[data-testid="together-invite-intro"]')));
 
@@ -212,6 +218,27 @@ try {
     await pause(2500);
   }, async () => (await text(B, '[data-testid="together-partner"]')).includes('אבי'));
 
+  await step('home of B: the running challenge – both progress bars and the time left – before the lists', async () => {
+    await B.p.click('button[aria-label="חזרה"]').catch(() => undefined);
+    await B.p.click('[aria-label="היום"]');
+    await pause(3500);
+  }, async () => {
+    const t = await text(B, '[data-testid="home-together"]');
+    const order = await B.p.evaluate(() => {
+      const y = (sel) => document.querySelector(sel)?.getBoundingClientRect().top ?? -1;
+      return [y('[data-testid="home-level"]'), y('[data-testid="home-together"]')];
+    });
+    return /עם אבי/.test(t) && /נותרו \d+ ימים|נותר יום אחד|היום האחרון/.test(t) && /מתוך 3/.test(t) && order[0] >= 0 && order[0] < order[1];
+  });
+  await step('a tap on the card opens exactly that challenge; "חזרה" returns to home', async () => {
+    await B.p.click('[data-testid="home-together-open"]');
+    await pause(2500);
+    const ok = (await text(B, '[data-testid="together-partner"]')).includes('אבי');
+    await B.p.click('button[aria-label="חזרה"]');
+    await pause(1200);
+    if (!ok) throw new Error('the challenge did not open');
+  }, async () => visible(B, '[data-testid="home-level"]'));
+
   await step('A records "למדתי" on הלכה יומית', async () => {
     await A.p.click('button[aria-label="חזרה"]');
     await pause(1500);
@@ -227,7 +254,7 @@ try {
   }, async () => visible(A, 'text=נרשם היום ✓'));
 
   await step("B sees A's learning by name in the friends feed and gives יישר כוח on it", async () => {
-    await B.p.click('button[aria-label="חזרה"]');
+    await openTogether(B); // B is on home since the home-card step
     await pause(1500);
     await B.p.click('[data-testid="together-tab-friends"]');
     await pause(2500);

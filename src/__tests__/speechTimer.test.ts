@@ -59,3 +59,29 @@ describe('speech timer', () => {
     expect(s.logs).toHaveLength(0);
   });
 });
+
+describe('"תיקון זמן ההתחלה" (design v2.1)', () => {
+  const H = 3_600_000;
+  it('moves the start of the first period back, never into the future or more than a year back', async () => {
+    const { correctStart, startTimer, emptyTimer, undoReset, START_FIX_MAX_MS } = await import('../lib/speechTimer');
+    const now = 1_800_000_000_000;
+    const t = startTimer(emptyTimer(), now - H);
+    const fixed = correctStart(t, now - 5 * H, now);
+    expect(fixed.since).toBe(now - 5 * H);
+    expect(correctStart(t, now + H, now)).toBe(t);
+    expect(correctStart(t, now - START_FIX_MAX_MS - 1, now)).toBe(t);
+    // It can be undone like a restart.
+    expect(undoReset(fixed, now + 1000).since).toBe(now - H);
+  });
+  it('after a restart, never before that restart', async () => {
+    const { correctStart, resetTimer, startTimer, emptyTimer } = await import('../lib/speechTimer');
+    const now = 1_800_000_000_000;
+    const r = resetTimer(startTimer(emptyTimer(), now - 10 * H), now - 2 * H);
+    expect(correctStart(r, now - 3 * H, now)).toBe(r);
+    expect(correctStart(r, now - H, now).since).toBe(now - H);
+    // the best and the average stay as they were
+    const f = correctStart(r, now - H, now);
+    expect(f.bestMs).toBe(r.bestMs);
+    expect(f.resets).toBe(r.resets);
+  });
+});

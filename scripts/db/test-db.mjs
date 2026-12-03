@@ -265,7 +265,7 @@ try {
   const fnPriv = async (role) => (await db.query(`select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and has_function_privilege('${role}', p.oid, 'execute') order by 1`)).rows.map((r) => r.proname);
   check((await fnPriv('anon')).length === 0, '14: the anonymous role can call no function', (await fnPriv('anon')).join(','));
   // + learning together: create / preview / join an invitation, read, cheer, leave, another round.
-  const API = ['accept_friend_invite', 'backup_from_now', 'backup_state', 'block_user', 'cheer_together', 'create_challenge_invite', 'create_friend_invite', 'create_invite', 'delete_my_account', 'export_my_data', 'get_blessing_goals', 'give_kudos', 'give_learning_kudos', 'join_challenge_invite', 'leave_together', 'mark_cheers_seen', 'my_blocks', 'my_cheers', 'my_friends', 'my_together', 'preview_challenge_invite', 'preview_invite', 'pull_events', 'redeem_invite', 'rematch_together', 'remove_friend', 'set_backup_scope', 'set_blessing_goals', 'set_consent', 'set_share_learning', 'share_achievement', 'submit_events', 'submit_report', 'together_progress', 'unblock_user'];
+  const API = ['accept_friend_invite', 'add_group_invite', 'backup_from_now', 'backup_state', 'block_user', 'cheer_together', 'create_challenge_invite', 'create_friend_invite', 'create_group_challenge', 'create_invite', 'delete_my_account', 'enable_social_backup', 'export_my_data', 'get_blessing_goals', 'give_kudos', 'give_learning_kudos', 'join_challenge_invite', 'leaderboard', 'leave_together', 'mark_cheers_seen', 'mark_participation', 'my_blocks', 'my_cheers', 'my_friends', 'my_together', 'preview_challenge_invite', 'preview_invite', 'pull_events', 'redeem_invite', 'rematch_together', 'remove_friend', 'set_backup_scope', 'set_blessing_goals', 'set_consent', 'set_leaderboard', 'set_share_learning', 'share_achievement', 'start_group_challenge', 'submit_events', 'submit_report', 'together_progress', 'unblock_user'];
   check(JSON.stringify(await fnPriv('authenticated')) === JSON.stringify(API), '14: signed-in users can call exactly the API functions', (await fnPriv('authenticated')).join(','));
   const writes = (await db.query("select c.relname || ':' || string_agg(p, ',' order by p) w from pg_class c join pg_namespace n on n.oid = c.relnamespace cross join unnest(array['INSERT','UPDATE','DELETE']) p where n.nspname = 'public' and c.relkind = 'r' and (has_table_privilege('authenticated', c.oid, p) or (p <> 'DELETE' and has_any_column_privilege('authenticated', c.oid, p))) group by c.relname order by 1")).rows.map((r) => r.w);
   const WRITES = ['blocks:DELETE', 'friendships:DELETE', 'group_members:DELETE', 'groups:DELETE,INSERT,UPDATE', 'invites:DELETE', 'kudos:DELETE', 'profiles:UPDATE', 'shared_achievements:DELETE', 'social_profiles:DELETE,INSERT,UPDATE'];
@@ -643,7 +643,7 @@ try {
 
   let inbox = await q(FB, 'select public.my_cheers() r');
   check(inbox?.length === 1 && inbox[0].kind === 'learning' && inbox[0].from === 'אהרן' && inbox[0].track === 'dailyHalacha' && inbox[0].seen === false, "21: B's inbox – a new יישר כוח from A on הלכה יומית", JSON.stringify(inbox));
-  check((await q(FB, 'select public.mark_cheers_seen() r')) === 1 && (await q(FB, 'select public.my_cheers() r'))?.length === 0, '21: once seen, it is not celebrated again');
+  check((await q(FB, 'select public.mark_cheers_seen($1) r', [inbox.map((c) => c.id)])) === 1 && (await q(FB, 'select public.my_cheers() r'))?.length === 0, '21: once seen, it is not celebrated again');
   check((await q(FB, 'select public.my_cheers(false) r'))?.length === 1, '21: …and stays in the history');
   await q(FB, 'select public.join_challenge_invite($1, true) r', [ci.code]);
   await q(FA, 'select public.cheer_together($1, $2, $3) r', [ci.challengeId, FB, randomUUID()]);
@@ -685,6 +685,177 @@ try {
   check((await q(FB, 'select public.my_blocks() r'))?.length === 0 && (await q(FB, 'select public.preview_invite($1) r', [fromBlocked.code]))?.state === 'ok' && (await q(FA, 'select public.my_friends() r'))?.friends?.length === 0, '21: unblocking – the code works again; the friendship does not come back by itself');
   check((await as(FC, 'select * from public.learning_kudos')).error !== null, '21: the kudos table is not readable directly');
   check((await as(null, 'select public.my_friends()')).error !== null && (await as(null, 'select public.my_cheers()')).error !== null, '21: the anonymous role cannot call the friend functions');
+  }
+
+  {
+  // 22. Review 02.12 – R1: "only from now" and consent in ONE transaction (no upload of history in
+  //     between); an older server copy is kept, not deleted. R2: "תודה" marks only the cheers shown.
+  const RA = await newUser();
+  const RB = await newUser();
+  const q = async (uid, sql, params = []) => (await as(uid, sql, params)).rows[0]?.r;
+  const t0 = Date.now() - 3 * 3600000;
+  const dk = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(ms));
+  let sa = reducer(createFreshState(t0), { type: 'addAction', payload: { key: 'torahStudy', now: t0, dateKey: dk(t0) } });
+  check(/consent_required/.test((await submit(RA, eventsFrom(sa, 'dev-ra'))).error ?? ''), '22: before the choice, nothing is uploaded');
+  const en = await q(RA, 'select public.enable_social_backup($1, true) r', ['רות']);
+  check(en?.floorSet === true && en.floor !== null && en.historyOnServer === false, '22: one call – name, backup, sharing and the floor "from now"', JSON.stringify(en));
+  const prof = (await as(RA, 'select display_name, consent_cloud_backup, consent_social from public.profiles')).rows[0];
+  check(prof?.display_name === 'רות' && prof.consent_cloud_backup && prof.consent_social, '22: …all set together', JSON.stringify(prof));
+  const old = await submit(RA, eventsFrom(sa, 'dev-ra'));
+  check(old.rows[0]?.outcome === 'rejected' && old.rows[0]?.reason === 'before_backup_floor', '22: an entry recorded before the choice is not uploaded afterwards', JSON.stringify(old.rows));
+  // An account with an older copy on the server, backup turned off (copy kept), then "from now" again.
+  let sb = reducer(createFreshState(t0), { type: 'addAction', payload: { key: 'torahStudy', now: t0, dateKey: dk(t0) } });
+  await as(RB, 'select public.set_consent(true, false)');
+  await submit(RB, eventsFrom(sb, 'dev-rb'));
+  await as(RB, 'select public.set_consent(false, false)');
+  const t1 = Date.now() - 3600000;
+  sb = reducer(sb, { type: 'addAction', payload: { key: 'learningTrack', now: t1, dateKey: dk(t1), refId: `dailyHalacha:${dk(t1)}` } });
+  const en2 = await q(RB, 'select public.enable_social_backup($1, true) r', ['בני']);
+  const kept = (await as(RB, 'select count(*)::int n from public.activity_events')).rows[0]?.n;
+  check(en2?.historyOnServer === true && en2.floorSet === true && kept === 1, '22: an older server copy is kept, never deleted by "from now"', JSON.stringify({ en2, kept }));
+  const mid = await submit(RB, eventsFrom(sb, 'dev-rb'));
+  check(mid.rows.some((r) => r.outcome === 'rejected' && r.reason === 'before_backup_floor'), '22: …and what was recorded while backup was off stays on the device', JSON.stringify(mid.rows));
+  const en3 = await q(RB, 'select public.enable_social_backup($1, true) r', ['בני']);
+  check(en3?.floorSet === false, '22: backup that is already on is not narrowed');
+  // R2
+  for (const u of [RA, RB]) await as(u, 'select public.set_consent(true, true)');
+  const inv = await q(RA, "select public.create_challenge_invite('learn-3-of-7') r");
+  await q(RB, 'select public.join_challenge_invite($1, true) r', [inv.code]);
+  await q(RA, 'select public.cheer_together($1, $2, $3) r', [inv.challengeId, RB, randomUUID()]);
+  const shown = await q(RB, 'select public.my_cheers() r');
+  // A second cheer arrives while the first is on screen (another day, inserted directly).
+  await db.query("insert into public.together_cheers (challenge_id, from_user, to_user, day, request_id) values ($1, $2, $3, current_date - 1, gen_random_uuid())", [inv.challengeId, RA, RB]);
+  check((await q(RB, 'select public.mark_cheers_seen($1) r', [shown.map((c) => c.id)])) === 1, '22: "תודה" marks the one cheer that was shown');
+  check((await q(RB, 'select public.my_cheers() r'))?.length === 1, '22: …the one that arrived meanwhile stays unseen and is celebrated next');
+  check((await q(RB, 'select public.mark_cheers_seen($1) r', [['c999999999']])) === 0, '22: an id that is not mine marks nothing');
+  }
+  {
+  // 23. "טבלת הצדיקים" (02.12.2026): participation days confirmed explicitly, opt-in, friends only.
+  const [LA, LB, LC, LD] = [await newUser(), await newUser(), await newUser(), await newUser()];
+  const q = async (uid, sql, params = []) => (await as(uid, sql, params)).rows[0]?.r;
+  const qe = async (uid, sql, params = []) => (await as(uid, sql, params)).error ?? '';
+  check(/consent_required/.test(await qe(LA, 'select public.set_leaderboard(true) r')), '23: no table without social consent');
+  for (const [u, n] of [[LA, 'אורי'], [LB, 'בתיה'], [LC, 'גדי'], [LD, 'דנה']]) await q(u, 'select public.enable_social_backup($1, true) r', [n]);
+  check((await q(LA, "select public.leaderboard('week') r"))?.state === 'not_joined', '23: before joining, the table is not shown');
+  check(/not_joined/.test(await qe(LA, 'select public.mark_participation(true) r')), '23: "השתתפתי היום" only after joining');
+  for (const u of [LA, LB, LC, LD]) await q(u, 'select public.set_leaderboard(true) r');
+  // A–B and A–C are friends; D is not anyone's friend.
+  for (const other of [LB, LC]) {
+    const fi = await q(LA, 'select public.create_friend_invite() r');
+    await q(other, 'select public.accept_friend_invite($1, true) r', [fi.code]);
+  }
+  const m1 = await q(LA, 'select public.mark_participation(true) r');
+  const m2 = await q(LA, 'select public.mark_participation(true) r');
+  check(m1?.participated === true && m2?.day === m1?.day, '23: a second tap is the same day');
+  check(/bad_request/.test(await qe(LA, "select public.mark_participation(true, 'Mars/Base') r")), '23: an unknown time zone is refused');
+  await q(LB, 'select public.mark_participation(true) r');
+  await q(LD, 'select public.mark_participation(true) r');
+  await db.query("insert into public.leaderboard_days (user_id, day) values ($1, current_date - 10), ($1, current_date - 40), ($2, current_date - 3)", [LB, LC]);
+  const week = await q(LA, "select public.leaderboard('week') r");
+  const names = (week?.rows ?? []).map((r) => r.name);
+  check(week?.state === 'ok' && names.length === 3 && !names.includes('דנה'), '23: A sees A and A\'s friends only – not a stranger', JSON.stringify(week));
+  check(week?.today === true && week.rows.find((r) => r.me)?.days === 1, '23: my own row and "today" are marked');
+  check(JSON.stringify(Object.keys(week.rows[0]).sort()) === '["days","me","name","rank"]', '23: a row holds rank, name, days, me – no acts, times or ids', JSON.stringify(week.rows[0]));
+  check((await q(LA, "select public.leaderboard('month') r"))?.rows.find((r) => r.name === 'בתיה')?.days === 2 && (await q(LA, "select public.leaderboard('all') r"))?.rows.find((r) => r.name === 'בתיה')?.days === 3, '23: the period counts the days in it (7 / 30 / all)');
+  check((await q(LB, "select public.leaderboard('week') r"))?.rows.length === 2, '23: B sees only B and A (C is not B\'s friend)');
+  check(/bad_request/.test(await qe(LA, "select public.leaderboard('year') r")), '23: an unknown period is refused');
+  check((await as(LA, 'select * from public.leaderboard_days')).error !== null, '23: the days are not readable directly');
+  check(/permission denied/.test(await qe(LA, 'update public.profiles set leaderboard_opt_in = true')), '23: joining only through the function');
+  // C leaves: gone from A's table, its days deleted.
+  await q(LC, 'select public.set_leaderboard(false) r');
+  check(!(await q(LA, "select public.leaderboard('all') r"))?.rows.some((r) => r.name === 'גדי') && (await db.query('select count(*)::int n from public.leaderboard_days where user_id = $1', [LC])).rows[0].n === 0, '23: leaving removes the person and deletes their days');
+  // B withdraws social consent: out of the table, and does not come back by itself.
+  await as(LB, 'select public.set_consent(true, false)');
+  check(!(await q(LA, "select public.leaderboard('all') r"))?.rows.some((r) => r.name === 'בתיה'), '23: withdrawing social consent takes the person out at once');
+  await as(LB, 'select public.set_consent(true, true)');
+  check(!(await q(LA, "select public.leaderboard('all') r"))?.rows.some((r) => r.name === 'בתיה'), '23: …and consent again does not rejoin by itself');
+  // Blocking hides both ways.
+  await q(LB, 'select public.set_leaderboard(true) r');
+  await as(LA, 'select public.block_user($1)', [LB]);
+  check(!(await q(LA, "select public.leaderboard('all') r"))?.rows.some((r) => r.name === 'בתיה') && (await q(LB, "select public.leaderboard('all') r"))?.rows.length === 1, '23: blocking removes each from the other\'s table');
+  const ex = await q(LA, 'select public.export_my_data() r');
+  check(Array.isArray(ex?.leaderboardDays) && ex.leaderboardDays.length === 1 && ex.profile?.leaderboard_opt_in === true, '23: the export holds the days and the choice');
+  check(/undo|participated/.test(JSON.stringify(await q(LA, 'select public.mark_participation(false) r'))) && (await q(LA, "select public.leaderboard('week') r"))?.today === false, '23: "השתתפתי היום" can be undone');
+  check((await as(null, "select public.leaderboard('week')")).error !== null, '23: the anonymous role cannot read the table');
+  }
+  {
+  // 24. Group challenges (up to 6) and "תהילים יחד" (owner's decision 02.12.2026).
+  const [GA, GB, GC, GD, GE] = [await newUser(), await newUser(), await newUser(), await newUser(), await newUser()];
+  const q = async (uid, sql, params = []) => (await as(uid, sql, params)).rows[0]?.r;
+  const qe = async (uid, sql, params = []) => (await as(uid, sql, params)).error ?? '';
+  for (const [u, n] of [[GA, 'אלה'], [GB, 'בועז'], [GC, 'גילה'], [GD, 'דוד'], [GE, 'הדס']]) await q(u, 'select public.enable_social_backup($1, true) r', [n]);
+  for (const other of [GB, GC, GD]) {
+    const fi = await q(GA, 'select public.create_friend_invite() r');
+    await q(other, 'select public.accept_friend_invite($1, true) r', [fi.code]);
+  }
+  check(/unavailable/.test(await qe(GA, "select public.create_group_challenge('tehillim-5-of-7', 'Asia/Jerusalem', $1) r", [[GB, GE]])), '24: a group invites friends only (E is not a friend)');
+  check(/bad_definition/.test(await qe(GA, "select public.create_group_challenge('tehillim-9-of-7', 'Asia/Jerusalem', $1) r", [[GB]])), '24: an unknown definition is refused');
+  const g = await q(GA, "select public.create_group_challenge('tehillim-5-of-7', 'Asia/Jerusalem', $1) r", [[GB, GC]]);
+  check(g?.invited === 2, '24: A creates a tehillim group and invites B and C', JSON.stringify(g));
+  let mb = await q(GB, 'select public.my_together() r');
+  const invB = mb?.invitations?.[0];
+  check(invB?.definition === 'tehillim-5-of-7' && invB.group === true && invB.inviter === 'אלה', '24: B sees the invitation, its kind and that it is a group', JSON.stringify(mb?.invitations));
+  const pv = await q(GB, 'select public.preview_invite($1) r', [invB.code]);
+  check(pv?.state === 'ok' && pv.target === 5 && pv.days === 7 && pv.group === true && pv.maxMembers === 6 && pv.members === 1, '24: the preview says 5 days in 7, a group of up to 6', JSON.stringify(pv));
+  check((await q(GD, 'select public.join_challenge_invite($1, true) r', [invB.code]))?.state === 'invalid', "24: D cannot use B's personal invitation");
+  check((await q(GB, 'select public.join_challenge_invite($1, true) r', [invB.code]))?.state === 'joined', '24: B joins');
+  let pr = await q(GA, 'select public.together_progress($1) r', [g.challengeId]);
+  check(pr?.state === 'pending' && pr.group === true && pr.members.length === 2, '24: a group does not start when the second member joins', JSON.stringify(pr));
+  check(/unavailable/.test(await qe(GB, 'select public.start_group_challenge($1) r', [g.challengeId])), '24: only the creator starts the group');
+  check(/unavailable/.test(await qe(GB, 'select public.add_group_invite($1) r', [g.challengeId])), '24: only the creator adds invitations');
+  const open = await q(GA, 'select public.add_group_invite($1) r', [g.challengeId]);
+  check(/^[A-HJ-NP-Z2-9]{8}$/.test(open?.code ?? ''), '24: the creator adds a code to send', JSON.stringify(open));
+  check((await q(GE, 'select public.join_challenge_invite($1, true) r', [open.code]))?.state === 'joined', '24: E joins by the code');
+  check((await q(GD, 'select public.join_challenge_invite($1, true) r', [open.code]))?.state === 'invalid', '24: a used code lets nobody else in');
+  // The group size: members + open invitations never pass 6.
+  const extra = [];
+  for (let i = 0; i < 4; i++) extra.push(await qe(GA, 'select public.add_group_invite($1) r', [g.challengeId]));
+  check(extra.filter((e) => e === '').length === 2 && /group_full/.test(extra[3]), '24: members and open invitations never exceed 6', JSON.stringify(extra));
+  // B leaves while pending: only B leaves.
+  await as(GB, 'select public.leave_together($1)', [g.challengeId]);
+  pr = await q(GA, 'select public.together_progress($1) r', [g.challengeId]);
+  check(pr?.state === 'pending' && pr.members.filter((m) => m.visibility !== 'left').length === 2, '24: a member who leaves a pending group does not cancel it', JSON.stringify(pr?.members));
+  const st = await q(GA, 'select public.start_group_challenge($1) r', [g.challengeId]);
+  check(st?.state === 'started', '24: the creator starts the group', JSON.stringify(st));
+  mb = await q(GA, 'select public.my_together() r');
+  const mine = mb?.challenges?.find((c) => c.id === g.challengeId);
+  check(mine?.state === 'active' && mine.invite === null && mine.group === true, '24: open invitations end when the group starts', JSON.stringify(mine));
+  check((await q(GC, 'select public.my_together() r'))?.invitations?.length === 0, "24: …C's unused invitation is gone too");
+  // Tehillim days: from backed-up tehillim entries only; a learning entry does not count.
+  const t0 = Date.now();
+  const dk = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date(ms));
+  let se = reducer(createFreshState(t0), { type: 'addAction', payload: { key: 'tehillim', now: t0, dateKey: dk(t0) } });
+  se = reducer(se, { type: 'addAction', payload: { key: 'tehillim', now: t0 + 1, dateKey: dk(t0) } });
+  se = reducer(se, { type: 'addAction', payload: { key: 'torahStudy', now: t0 + 2, dateKey: dk(t0) } });
+  const sub = await submit(GE, eventsFrom(se, 'dev-ge'));
+  check(sub.rows.every((r) => r.outcome === 'accepted'), '24: E backs up two tehillim entries and a learning entry', JSON.stringify(sub.rows) + (sub.error ?? ''));
+  pr = await q(GA, 'select public.together_progress($1) r', [g.challengeId]);
+  const eRow = pr?.members?.find((m) => m.name === 'הדס');
+  check(eRow?.days === 1 && pr.members.find((m) => m.isMe)?.days === 0, '24: one tehillim day for E (two entries the same day), learning not counted', JSON.stringify(pr?.members));
+  check(!/torahStudy|tehillim"|chapter|T\d\d:\d\d/.test(JSON.stringify(pr.members)), '24: only the count is shared – no entry, chapter or time');
+  // Finished: a place among all the visible members.
+  await db.query("update public.together_challenges set start_date = current_date - 9, end_date = current_date - 3 where id = $1", [g.challengeId]);
+  await db.query("update public.activity_events set local_date = current_date - 5 where user_id = $1", [GE]);
+  const fa = await q(GA, 'select public.together_progress($1) r', [g.challengeId]);
+  const fe = await q(GE, 'select public.together_progress($1) r', [g.challengeId]);
+  check(fa?.state === 'finished' && fa.result.place === 2 && fa.result.of === 2 && fa.result.outcome === 'second', '24: A finishes second of two (B left, not counted)', JSON.stringify(fa?.result));
+  check(fe?.result?.place === 1 && fe.result.outcome === 'first' && fe.result.met === false, '24: E is first, and the goal (5 days) not met', JSON.stringify(fe?.result));
+  // Another round re-invites every member still in it.
+  const re = await q(GE, 'select public.rematch_together($1) r', [g.challengeId]);
+  check(re?.invited === 1, '24: another round invites the members still in the group', JSON.stringify(re));
+  check((await q(GA, 'select public.my_together() r'))?.invitations?.some((i) => i.group === true && i.inviter === 'הדס'), '24: …A sees the new group invitation');
+  // A pair still works as before, now also for tehillim.
+  const pi = await q(GA, "select public.create_challenge_invite('tehillim-5-of-7') r");
+  check((await q(GD, 'select public.join_challenge_invite($1, true) r', [pi.code]))?.state === 'joined' && (await q(GA, 'select public.together_progress($1) r', [pi.challengeId]))?.state === 'active', '24: a tehillim pair starts when the second joins');
+  // Blocking: nobody joins a group next to someone they blocked.
+  const g2 = await q(GA, "select public.create_group_challenge('learn-3-of-7', 'Asia/Jerusalem', $1) r", [[GB, GD]]);
+  await q(GB, 'select public.join_challenge_invite($1, true) r', [(await q(GB, 'select public.my_together() r')).invitations.find((i) => i.inviter === 'אלה' && i.definition === 'learn-3-of-7').code]);
+  await as(GD, 'select public.block_user($1)', [GB]);
+  check(!(await q(GD, 'select public.my_together() r'))?.invitations?.some((i) => i.definition === 'learn-3-of-7'), '24: a group with someone D blocked is not offered to D');
+  // The creator leaving a pending group cancels it.
+  await as(GA, 'select public.leave_together($1)', [g2.challengeId]);
+  check(!(await q(GB, 'select public.my_together() r'))?.challenges?.some((c) => c.id === g2.challengeId), '24: the creator leaving a pending group cancels it');
+  check((await as(null, "select public.create_group_challenge('learn-3-of-7')")).error !== null, '24: the anonymous role cannot create a group');
   }
   await c1.end();
   await c2.end();

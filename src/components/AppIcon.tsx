@@ -8,7 +8,7 @@ export type AppIconProps = {
   strokeWidth?: number;
 };
 
-export function AppIcon({ name, size = 24, color = '#17324D', strokeWidth = 1.8 }: AppIconProps) {
+export function AppIcon({ name, size = 24, color = '#17396E', strokeWidth = 1.8 }: AppIconProps) {
   const common = {
     stroke: color,
     strokeWidth,

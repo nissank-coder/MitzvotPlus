@@ -1,0 +1,92 @@
+{
+  "target": "hosted Supabase staging",
+  "build": "web staging build (VITE_SOCIAL, VITE_WEB_SQLITE, VITE_AUTH_PASSWORD) – Chromium 390×844 ×2, not phones",
+  "commit": "d335649cc665fbb62d044c0cbfa8d1d5c1e20089",
+  "steps": [
+    {
+      "step": "both open the app, sign in with their own test account (A prays nusach Ashkenaz)",
+      "ok": true,
+      "frame": "01"
+    },
+    {
+      "step": "home: \"רמת התמדה\" with the points to the next level; before agreeing, the \"לומדים יחד\" card only invites",
+      "ok": true,
+      "frame": "02"
+    },
+    {
+      "step": "both agree to share in \"לומדים יחד\"",
+      "ok": true,
+      "frame": "03"
+    },
+    {
+      "step": "A adds a friend: one code, sent through the share sheet (here: copied)",
+      "ok": true,
+      "frame": "04"
+    },
+    {
+      "step": "B pastes the WHOLE message – the code is found in it (was \"3732KTR6\")",
+      "ok": true,
+      "frame": "05"
+    },
+    {
+      "step": "B sees a friend invitation from A and chooses, explicitly, to share learning",
+      "ok": true,
+      "frame": "06"
+    },
+    {
+      "step": "friends – on both sides",
+      "ok": true,
+      "frame": "07"
+    },
+    {
+      "step": "A shares learning too, and invites B to a challenge inside the app – no code to send",
+      "ok": true,
+      "frame": "08"
+    },
+    {
+      "step": "B finds the invitation waiting and joins",
+      "ok": true,
+      "frame": "09"
+    },
+    {
+      "step": "home of B: the running challenge – both progress bars and the time left – before the lists",
+      "ok": true,
+      "frame": "10"
+    },
+    {
+      "step": "a tap on the card opens exactly that challenge; \"חזרה\" returns to home",
+      "ok": true,
+      "frame": "11"
+    },
+    {
+      "step": "A records \"למדתי\" on הלכה יומית",
+      "ok": true,
+      "frame": "12"
+    },
+    {
+      "step": "B sees A's learning by name in the friends feed and gives יישר כוח on it",
+      "ok": true,
+      "frame": "13"
+    },
+    {
+      "step": "A opens \"לומדים יחד\": the big \"שכוייח!\" with confetti (nusach Ashkenaz) – who and for what",
+      "ok": true,
+      "frame": "14"
+    },
+    {
+      "step": "…and the recorded \"שכוייח\" plays (loaded and started; not on Shabbat or Yom Tov)",
+      "ok": true,
+      "frame": "15"
+    },
+    {
+      "step": "\"תודה\" – and the learning shows the cheer it received, prominently",
+      "ok": true,
+      "frame": "16"
+    },
+    {
+      "step": "offline: the friends and the challenge stay on screen, with the time of the last state",
+      "ok": true,
+      "frame": "17"
+    }
+  ]
+}

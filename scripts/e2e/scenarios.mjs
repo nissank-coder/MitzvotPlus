@@ -47,7 +47,15 @@ await p.addInitScript({ path: join(here, 'fakedate.js') });
 const shot = async (name) => SHOTS && p.screenshot({ path: join(SHOTS, `${name}.png`) });
 const text = async (sel) => (await p.locator(sel).first().innerText({ timeout: 3000 }).catch(() => '')).replace(/\s+/g, ' ').trim();
 const count = (sel) => p.locator(sel).count();
-const tab = (label) => p.locator('nav button', { hasText: label }).click();
+// Redesign (02.12.2026): five tabs; "אתגרים" (was "מסלולים") lives inside "ההתקדמות שלי"; "אני" is the figure in the corner.
+const tab = async (label) => {
+  if (label === 'אני') return p.click('[data-testid="avatar"]');
+  if (label === 'מסלולים') {
+    await p.click('[data-testid="tab-progress"]');
+    return p.click('[data-testid="seg-tracks"]');
+  }
+  return p.locator('nav button', { hasText: label === 'התקדמות' ? 'ההתקדמות שלי' : label }).click();
+};
 const toast = () => text('[role=status]');
 const settle = () => p.waitForTimeout(700);
 const fresh = async (state) => {
@@ -75,38 +83,41 @@ try {
   await p.click('text=מתחילים');
   await settle();
   await shot('01-home-new-user');
-  check((await text('text=/^0\\/2$/')) === '0/2', '1: daily goal = 2 daily habits (weekly one excluded)');
-  check((await count('text=הרגלים שבועיים · לא חלק מהיעד היומי')) === 1, '1: weekly habit shown separately');
+  check((await text('[data-testid="home-today-count"]')) === '0/2', '1: daily goal = 2 daily habits (weekly one excluded)');
+  check(/0 מתוך 3 השבוע/.test(await text('[data-testid="home-suggestion"]:has-text("הכרת הטוב")')), '1: weekly habit shown separately (a suggestion, x of 3 this week)');
+  check(/^שלוש תפילות/.test((await p.locator('[data-testid="roller-center"]').getAttribute('aria-label')) ?? ''), '1: the roller starts on the next step');
   check((await count('text=טיוטה פנימית')) === 0, 'production: no draft content');
 
-  // 2. Three prayers: asks which prayer; only the chosen one is recorded
-  await p.click('[aria-label="רישום תפילה: שלוש תפילות"]');
-  check((await count('[role=dialog][aria-label^="איזו תפילה?"]')) === 1, '2: prayer chooser opens');
-  await p.locator('[role=dialog] button', { hasText: 'מנחה' }).click();
+  // 2. Three prayers (roller card, design v2.1): one slot per prayer; still asks "in a minyan or not"
+  await p.click('[data-testid="prayer-mincha"]');
+  check((await count('[role=dialog]')) === 1, '2: a prayer asks "in a minyan or not" before recording');
   await p.locator('[role=dialog] button', { hasText: 'מנחה ביחידות' }).click(); // round 13 (U5): the minyan choice
   await settle();
   check((await toast()).includes('נרשם'), '2: saved feedback after recording', await toast());
-  await p.click('[aria-label="רישום תפילה: שלוש תפילות"]');
-  check(await p.locator('[role=dialog] button', { hasText: 'מנחה' }).isDisabled(), '2: an already recorded prayer cannot be chosen again');
-  await p.locator('[role=dialog] button', { hasText: 'שחרית' }).click();
-  await p.locator('[role=dialog] button', { hasText: 'שחרית ביחידות' }).click(); // round 13 (U5): the minyan choice
+  check(await p.locator('[data-testid="prayer-mincha"]').isDisabled(), '2: an already recorded prayer cannot be chosen again');
+  check(/^שלוש תפילות/.test((await p.locator('[data-testid="roller-center"]').getAttribute('aria-label')) ?? ''), '2: the roller did not turn by itself after recording');
+  await p.click('[data-testid="prayer-shacharit"]');
+  await p.locator('[role=dialog] button', { hasText: 'שחרית ביחידות' }).click();
   await settle();
-  await p.click('[aria-label="רישום תפילה: שלוש תפילות"]');
-  await p.locator('[role=dialog] button', { hasText: 'ערבית' }).click();
-  await p.locator('[role=dialog] button', { hasText: 'ערבית ביחידות' }).click(); // round 13 (U5): the minyan choice
+  await p.click('[data-testid="prayer-arvit"]');
+  await p.locator('[role=dialog] button', { hasText: 'ערבית ביחידות' }).click();
   await settle();
-  check((await count('text=/^1\\/2$/')) === 1, '2: three different prayers complete the habit (1/2)');
+  check((await text('[data-testid="home-today-count"]')) === '1/2', '2: three different prayers complete the habit (1/2)');
   await shot('02-three-prayers');
 
   // 3. Learning track: "I did it" opens the learning screen, never records general learning
   const before = await text('text=/^\\d+$/ >> nth=0');
-  await p.click('[aria-label="פתיחה: מסלול לימוד קבוע"]');
+  await p.click('[data-testid="all-domains-open"]');
+  await p.locator('[data-testid="all-domains"] button[aria-label^="מסלול לימוד קבוע"]').click();
+  await settle();
+  check((await count('[role=dialog]')) === 0 && /^מסלול לימוד קבוע/.test((await p.locator('[data-testid="roller-center"]').getAttribute('aria-label')) ?? ''), '3: "כל התחומים" turns the roller to the chosen domain, without recording');
+  await p.click('[data-testid="roller-record"]');
   await settle();
   check((await count('text=הלימוד שלי היום')) === 1, '3: learning-track habit opens the learning screen');
   void before;
   await tab('היום');
   await settle();
-  check((await count('text=/^1\\/2$/')) === 1, '3: opening the track did not record anything');
+  check((await text('[data-testid="home-today-count"]')) === '1/2', '3: opening the track did not record anything');
 
   // 4. Join a challenge and see its progress from the log
   await tab('מסלולים');
@@ -118,9 +129,9 @@ try {
 
   // 5. Weekly habit + gratitude recorded; progress screen computed from actions
   await tab('היום');
-  await p.click('[aria-label="רשמתי: הכרת הטוב"]');
+  await p.locator('[data-testid="home-suggestion"]', { hasText: 'הכרת הטוב' }).click();
   await settle();
-  check((await count('text=/^1\\/3 השבוע$/')) === 1, '5: weekly habit 1/3 this week');
+  check((await count('[data-testid="home-suggestion"]:has-text("הכרת הטוב")')) === 0, '5: the weekly habit, recorded from its suggestion, is no longer suggested today');
   await tab('התקדמות');
   await settle();
   check((await text('text=/ימים ביעד/')).includes('השבוע'), '5: progress week summary shown');
@@ -131,7 +142,7 @@ try {
   // 6. Reload keeps everything
   await p.reload();
   await settle();
-  check((await count('text=/^1\\/2$/')) === 1, '6: habits kept after reload');
+  check((await text('[data-testid="home-today-count"]')) === '1/2', '6: habits kept after reload');
   await tab('מסלולים');
   check((await count('text=/^1\\/3$/')) === 1, '6: challenge kept after reload');
 
@@ -159,12 +170,13 @@ try {
     '6b: keyboard Tab moves through named controls',
     JSON.stringify(focusNames),
   );
-  check((await count('text=לימוד יומי')) > 0 && (await count('text=דבר תורה')) === 0, 'production: no Dvar Torah shown without approved content');
+  check((await count('text=לימוד קצר להיום')) > 0 && (await count('text=דבר תורה')) === 0, 'production: no Dvar Torah shown without approved content');
 
   // 6c. Offline: recording works without a network and is kept after reconnecting
   await ctx.setOffline(true);
-  await p.click('[aria-label="רשמתי: הכרת הטוב"]').catch(() => {});
-  await p.locator('[aria-label^="+ ברכה"]').first().click();
+  await p.click('[data-testid="all-domains-open"]');
+  await p.locator('[data-testid="all-domains"] button[aria-label^="100 ברכות"]').click();
+  await p.click('[data-testid="roller-blessing"]');
   await settle();
   check((await toast()).includes('נרשם') || (await toast()).includes('הישג'), '6c: saved feedback while offline', await toast());
   await ctx.setOffline(false);
@@ -194,7 +206,7 @@ try {
   // 7b. Design round 1 – the add sheet: exact names, one detail step for prayers, one tap = one entry
   await tab('היום');
   await settle();
-  await p.click('[aria-label="הוספת פעולה"]');
+  await p.click('[data-testid="quick-log"]');
   const tileNames = await p.locator('[role=dialog] section button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? ''));
   check(['שחרית', 'מנחה', 'ערבית', 'הנחת תפילין', 'אמירת תהילים', 'ברכה', 'ברכת המזון'].every((n) => tileNames.includes(n)), '7b: the add sheet names every action', JSON.stringify(tileNames));
   check(!tileNames.includes('תפילה') && !tileNames.includes('ברכות'), '7b: no tile is named by its category ("תפילה" / "ברכות")');
@@ -215,10 +227,15 @@ try {
   check(entriesUndo === entriesBefore, '7b: and from the stored log');
 
   // 8. Navigation and reset
-  for (const t of ['התקדמות', 'מסלולים', 'אני', 'היום']) {
+  for (const t of ['היום', 'סידור ולימוד', 'לוח שנה', 'ההתקדמות שלי', 'חברים']) {
     await tab(t);
     check((await count(`nav button[aria-current=page]:has-text("${t}")`)) === 1, `8: tab ${t} opens`);
   }
+  await tab('אני');
+  check((await count('[data-testid="profile-avatar"]')) === 1 && (await count('[data-testid="quick-log"]')) === 0, '8: the figure in the corner opens the personal area');
+  await tab('היום');
+  await settle();
+  check((await count('[data-testid="quick-log"]')) === 1 && (await count('[data-testid="habit-roller"], section[aria-label="היעד שלי היום"]')) === 1, '8: home – "תיעוד מהיר" and the roller (or the daily-goal card before habits are chosen)');
   await tab('אני');
   check((await text('[data-testid=build-fingerprint]')).length === 12, '8: build fingerprint shown');
   await p.click('text=מחיקת כל הנתונים');

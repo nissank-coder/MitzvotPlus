@@ -139,8 +139,8 @@ const SCENARIOS = [
   { name: '09-torah-recorded', demoOnly: true, state: fresh, go: async (p) => { await p.click('[aria-label^="דבר תורה"]'); await p.click('text=למדתי – לרשום לימוד'); await settle(p, 900); } },
   { name: '10-speech-first', state: fresh, go: async (p) => { await p.click('[aria-label^="שמירת הלשון"]'); await settle(p); } },
   { name: '11-speech-running', state: speechStarted, go: async (p) => { await p.click('[aria-label^="שמירת הלשון"]'); await settle(p); } },
-  { name: '12-speech-reset-confirm', state: speechStarted, go: async (p) => { await p.click('[aria-label^="שמירת הלשון"]'); await p.click('text=רישום מעידה ואיפוס'); await settle(p); }, viewportOnly: true },
-  { name: '13-speech-after-reset', state: speechStarted, go: async (p) => { await p.click('[aria-label^="שמירת הלשון"]'); await p.click('text=רישום מעידה ואיפוס'); await p.locator('[role=dialog] button', { hasText: 'לרשום ולהתחיל מחדש' }).click(); await settle(p); } },
+  { name: '12-speech-reset-confirm', state: speechStarted, go: async (p) => { await p.click('[aria-label^="שמירת הלשון"]'); await p.click('[data-testid="speech-restart"]'); await settle(p); }, viewportOnly: true },
+  { name: '13-speech-after-reset', state: speechStarted, go: async (p) => { await p.click('[aria-label^="שמירת הלשון"]'); await p.click('[data-testid="speech-restart"]'); await p.locator('[role=dialog] button', { hasText: 'התחלה מחדש' }).click(); await settle(p); } },
   // Recording and its effect on Home: before → tap in the sheet → toast with undo → Home updated.
   { name: '14-record-before', state: fresh, go: async () => {} },
   { name: '15-record-toast', state: fresh, go: async (p) => { await p.click('[aria-label="הוספת פעולה"]'); await p.locator('[role=dialog] button', { hasText: 'שחרית' }).click(); await p.locator('[role=dialog] button', { hasText: 'שחרית במניין' }).click(); await settle(p, 900); }, viewportOnly: true },

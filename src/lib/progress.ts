@@ -61,44 +61,79 @@ export function daysWith(logs: ActivityLog[], predicate: (log: ActivityLog) => b
 
 /* ----------------------------- Levels ------------------------------ */
 
+/**
+ * Levels (owner's decision 02.12.2026: "there is always room to grow"). The first ten thresholds are
+ * unchanged (history and legacyPoints keep their level, nobody drops a level); after 75,000 points
+ * every level needs 5,000 more points than the one before it (25,000, 30,000, 35,000 …), with no end –
+ * points keep coming with every entry, but the next level is never quick (owner, 02.12.2026). The
+ * names describe the stage of the routine, never the person.
+ */
 export const LEVELS: Array<{ level: number; name: string; min: number }> = [
-  { level: 1, name: 'מתחיל', min: 0 },
-  { level: 2, name: 'מתעורר', min: 500 },
-  { level: 3, name: 'משתדל', min: 1500 },
-  { level: 4, name: 'מתמיד', min: 3500 },
-  { level: 5, name: 'זריז', min: 7000 },
-  { level: 6, name: 'נאמן', min: 12000 },
-  { level: 7, name: 'שקדן', min: 20000 },
-  { level: 8, name: 'מסור', min: 32000 },
-  { level: 9, name: 'עובד ה׳', min: 50000 },
+  { level: 1, name: 'התחלה', min: 0 },
+  { level: 2, name: 'צעדים ראשונים', min: 500 },
+  { level: 3, name: 'בונים שגרה', min: 1500 },
+  { level: 4, name: 'מתמידים', min: 3500 },
+  { level: 5, name: 'שגרה יציבה', min: 7000 },
+  { level: 6, name: 'שגרה מבוססת', min: 12000 },
+  { level: 7, name: 'התמדה לאורך זמן', min: 20000 },
+  { level: 8, name: 'דרך קבועה', min: 32000 },
+  { level: 9, name: 'התמדה עמוקה', min: 50000 },
   { level: 10, name: 'נר תמיד', min: 75000 },
 ];
+/** Size of the first level after the last named threshold, and how much each next one grows. */
+export const LEVEL_STEP_AFTER_TOP = 25000;
+export const LEVEL_STEP_GROWTH = 5000;
 
 export type LevelInfo = {
   level: number;
+  /** The stage of the routine (levels after 10 keep growing: "נר תמיד · 2" and so on). */
   name: string;
-  /** Points needed to reach the next level, 0 at the top level. */
+  /** Points needed to reach the next level. */
   toNext: number;
   /** 0–1 progress inside the current level. */
   progress: number;
+  /** Kept for callers; there is always a next level now, so it is always false. */
   isMax: boolean;
+  /** All points so far. */
+  total: number;
+  /** Points inside the current level, and the size of the level. */
+  inLevel: number;
+  span: number;
 };
 
+function levelStart(level: number): number {
+  const named = LEVELS[level - 1];
+  if (named) return named.min;
+  // k levels past the top: k steps of 25,000, 30,000, … = 25,000k + 5,000·k(k−1)/2.
+  const k = level - LEVELS.length;
+  return LEVELS[LEVELS.length - 1]!.min + LEVEL_STEP_AFTER_TOP * k + (LEVEL_STEP_GROWTH * k * (k - 1)) / 2;
+}
+
+export function levelName(level: number): string {
+  const named = LEVELS[level - 1];
+  if (named) return named.name;
+  return `${LEVELS[LEVELS.length - 1]!.name} · ${level - LEVELS.length + 1}`;
+}
+
 export function levelInfo(points: number): LevelInfo {
-  const safe = Math.max(0, points);
-  let index = 0;
-  LEVELS.forEach((l, i) => {
-    if (safe >= l.min) index = i;
-  });
-  const current = LEVELS[index] ?? LEVELS[0]!;
-  const next = LEVELS[index + 1];
-  if (!next) return { level: current.level, name: current.name, toNext: 0, progress: 1, isMax: true };
+  const safe = Math.max(0, Math.floor(Number.isFinite(points) ? points : 0));
+  const top = LEVELS[LEVELS.length - 1]!;
+  let level = 1;
+  if (safe >= top.min) {
+    level = LEVELS.length;
+    while (levelStart(level + 1) <= safe) level += 1;
+  } else LEVELS.forEach((l) => { if (safe >= l.min) level = l.level; });
+  const start = levelStart(level);
+  const end = levelStart(level + 1);
   return {
-    level: current.level,
-    name: current.name,
-    toNext: next.min - safe,
-    progress: (safe - current.min) / (next.min - current.min),
+    level,
+    name: levelName(level),
+    toNext: end - safe,
+    progress: (safe - start) / (end - start),
     isMax: false,
+    total: safe,
+    inLevel: safe - start,
+    span: end - start,
   };
 }
 

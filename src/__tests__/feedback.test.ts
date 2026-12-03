@@ -52,15 +52,15 @@ describe('feedback after saved entries', () => {
   it('the goal is announced once: the 101st blessing is a plain entry with the count', () => {
     let s = base();
     for (let i = 0; i < 100; i += 1) s = add(s, { key: 'blessing', category: 'other', now: NOW + i });
-    expect(run(s, add(s, { key: 'blessing', category: 'other', now: NOW + 500 }))).toMatchObject({ kind: 'saved', title: 'נרשם: ברכה', detail: '101 מתוך 100 ברכות היום' });
+    expect(run(s, add(s, { key: 'blessing', category: 'other', now: NOW + 500 }))).toMatchObject({ kind: 'saved', title: 'נרשם: ברכה', detail: '101 מתוך 100 ברכות היום · נוספו 2 נקודות' });
   });
   it('partial progress: one prayer of "three prayers" says how far the habit is', () => {
     const s0 = base();
-    expect(run(s0, add(s0, { key: 'mincha' }))).toMatchObject({ kind: 'saved', title: 'נרשם: מנחה', detail: 'תפילה אחת מתוך שלוש היום · עוד 2' });
+    expect(run(s0, add(s0, { key: 'mincha' }))).toMatchObject({ kind: 'saved', title: 'נרשם: מנחה', detail: 'תפילה אחת מתוך שלוש היום · עוד 2 · נוספו 15 נקודות' });
   });
   it('the entry that completes a habit says so', () => {
     let s = add(add(base(), { key: 'shacharit' }), { key: 'mincha', now: NOW + 10 });
-    expect(run(s, (s = add(s, { key: 'arvit', now: NOW + 20 })))).toMatchObject({ kind: 'habit', title: 'הרגל הושלם: שלוש תפילות', detail: 'נרשם: ערבית · 1/2 הרגלים היום' });
+    expect(run(s, (s = add(s, { key: 'arvit', now: NOW + 20 })))).toMatchObject({ kind: 'habit', title: 'הרגל הושלם: שלוש תפילות', detail: 'נרשם: ערבית · 1/2 הרגלים היום · נוספו 15 נקודות' });
   });
   it('entries pulled from another device of the account are not "just recorded": no toast, never undone', () => {
     const s0 = base();
@@ -75,9 +75,9 @@ describe('feedback after saved entries', () => {
   it('round 14: partial progress in everyday words; a completion always names what was recorded', () => {
     const s0 = base();
     const one = add(s0, { key: 'shacharit' });
-    expect(run(s0, one)).toMatchObject({ title: 'נרשם: שחרית', detail: 'תפילה אחת מתוך שלוש היום · עוד 2' });
+    expect(run(s0, one)).toMatchObject({ title: 'נרשם: שחרית', detail: 'תפילה אחת מתוך שלוש היום · עוד 2 · נוספו 25 נקודות' });
     const two = add(one, { key: 'mincha', now: NOW + 10 });
-    expect(run(one, two)?.detail).toBe('שתי תפילות מתוך שלוש היום · עוד 1');
+    expect(run(one, two)?.detail).toMatch(/^שתי תפילות מתוך שלוש היום · עוד 1 · נוספו \d+ נקודות$/);
     expect(partialPhrase({ sel: { id: 'blessings-20' }, title: '20 ברכות ביום', value: 12, needed: 20 })).toBe('12 ברכות מתוך 20 היום');
     expect(partialPhrase({ sel: { id: 'other' }, title: 'משהו', value: 2, needed: 3 })).toBe('משהו: 2 מתוך 3');
     const three = add(two, { key: 'arvit', now: NOW + 20 });
@@ -88,5 +88,15 @@ describe('feedback after saved entries', () => {
   it('nothing added – no feedback', () => {
     const s = base();
     expect(run(s, s)).toBeNull();
+  });
+});
+
+describe('review 02.12 – the message names the points really added and the challenge an entry moved', () => {
+  it('a learning entry with an active learning challenge: the challenge progress and its points once', () => {
+    const s0 = reducer(base(), { type: 'joinChallenge', payload: { definitionId: 'C04', now: NOW - 1000 }, dateKey: TODAY } as never);
+    const f = run(s0, add(s0, { key: 'torahStudy' }));
+    expect(f?.detail).toMatch(/זמן לתורה: 1 מתוך 3/);
+    expect(f?.detail).toMatch(/נוספו \d+ נקודות$/);
+    expect(f?.detail?.match(/נקודות/g)?.length).toBe(1);
   });
 });

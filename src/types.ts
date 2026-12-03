@@ -1,5 +1,5 @@
-/** Bottom navigation (round 9): היום | התקדמות | + | מסלולים | אני. 'community' is dev-only. */
-export type TabKey = 'today' | 'progress' | 'tracks' | 'me' | 'community';
+/** Bottom navigation (redesign 02.12.2026): היום | סידור ולימוד | לוח שנה | ההתקדמות שלי | חברים. 'me' (the figure in the corner) and 'tracks' (challenges, inside the progress) are reached from screens; 'community' is dev-only. */
+export type TabKey = 'today' | 'library' | 'calendar' | 'progress' | 'friends' | 'tracks' | 'me' | 'community';
 export type FeatureKey =
   | 'blessings'
   | 'torah'
@@ -158,10 +158,19 @@ export type ChallengeEnrollment = {
 export type Award = { achievementId: string; version: number; earnedAt: number; rulesVersion: string };
 
 export type AppSettings = {
+  /** Legacy (default true, never asked): NOT consent for reminders – see `reminder`. */
   notifications: boolean;
   privateProfile: boolean;
+  /** The daily reminder, only as the user set it (review 02.12.2026, §D). Absent: never decided. */
+  reminder?: { enabled: boolean; time: string; decidedAt?: number };
   /** Font size of prayer / Tehillim text (px). */
   readerFontSize?: number;
+  /** The private speech counter on the home roller (design v2.1); absent = shown once started. */
+  speechOnHome?: boolean;
+  /** "סימנייה" in the Tehillim reader (design v2.1): the portion to continue from. Local only. */
+  tehillimBookmark?: { ranges: Array<{ from: number; to: number; verses?: [number, number] }>; label: string; at: number } | null;
+  /** Reminder wording (design v2.1): plain, warm ("צדיק") or short. Lock screen stays generic. */
+  reminderStyle?: 'plain' | 'warm' | 'short';
 };
 
 export type AppState = {
@@ -222,3 +231,9 @@ export type AppState = {
   /** Shabbat / Yom Tov days already filled in after the fact. */
   backfilledRestDays: string[];
 };
+
+/** Where "לומדים יחד" opens (review 02.12: a card on the home screen opens exactly its item). */
+export type TogetherTarget =
+  | { kind: 'hub'; tab?: 'challenges' | 'friends' }
+  | { kind: 'challenge'; id: string }
+  | { kind: 'invitation'; code: string };

@@ -90,7 +90,7 @@ async function block(name, fn) {
 }
 const sheet = (p) => p.locator('[role=dialog]').last();
 const openAdd = async (p) => {
-  await p.click('[aria-label="הוספת פעולה"]');
+  await p.click('[data-testid="quick-log"]'); // design v2.1: "תיעוד מהיר" opens the add sheet
   await sheet(p).waitFor();
 };
 const smallTargets = (p) =>
@@ -104,7 +104,9 @@ const smallTargets = (p) =>
       .map((el) => (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 30)),
   );
 const learning = async (p) => {
-  await p.click('[aria-label^="לימוד יומי"]');
+  // Design v2.1: the learning screen opens from "סידור ולימוד" → "הלימוד שלי".
+  await p.click('[data-testid="tab-library"]');
+  await p.locator('button', { hasText: 'הלימוד שלי' }).first().click();
   await p.locator('h1, h2', { hasText: 'לימוד יומי' }).first().waitFor();
 };
 
@@ -241,7 +243,7 @@ try {
     check(/הכרת הטוב/.test(t) && undo === 1, 'G: first entry + habit + daily goal – the message keeps the name and "ביטול"', t);
     await p.locator('[role=status] button[aria-label^="ביטול"]').click();
     await p.waitForTimeout(700);
-    check((await stored(p)).logs.length === 0 && (await p.locator('text=/^0\\/1$/').count()) === 1, 'G: undo after the goal – no entry, back to 0/1');
+    check((await stored(p)).logs.length === 0 && (await p.locator('[data-testid="habit-roller"] button[aria-label="הכרת הטוב: 0 מתוך 1"]').count()) === 1, 'G: undo after the goal – no entry, back to 0/1');
     await ctx.close();
   });
 
@@ -378,8 +380,9 @@ try {
     await openAdd(p);
     await sheet(p).locator('button', { hasText: 'הנחת תפילין' }).first().click();
     await p.waitForTimeout(800);
-    await p.click('[aria-label="מסלולים"]');
-    await p.locator('button', { hasText: 'לימוד מצווה ביום' }).first().click();
+    // Design v2.1: the mitzvah library opens from "סידור ולימוד".
+    await p.click('[data-testid="tab-library"]');
+    await p.locator('button', { hasText: 'ספריית מצוות' }).first().click();
     const scope = await p.locator('[data-testid="mitzvot-scope"]').innerText();
     check(/מבחר מצוות ללימוד: 55 פריטים זמינים/.test(scope) && !/מתוך 613/.test(scope), 'mitzvot: a partial library – no "of 613" without an approved mapping', scope.replace(/\s+/g, ' ').slice(0, 90));
     await p.locator('button[aria-expanded]', { hasText: 'תפילין של יד' }).click();
