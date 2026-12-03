@@ -222,79 +222,49 @@ export function AchievementBadge({ view }: { view: AchievementView }) {
  * motion; nothing waits for it. An entry can be undone right here ("ביטול") – the same removal as
  * in the day's list (an entry already sent becomes a deletion, never an edit).
  */
-export function CelebrationToast({ onNext }: { onNext?: (feature: Exclude<FeatureKey, null> | null) => void } = {}) {
-  const { celebration, dismissCelebration, removeLog, derived } = useAppStore();
-  // One timer per toast (its id): an achievement joining the toast, or any re-render of the app,
+export function CelebrationToast(_props: { onNext?: (feature: Exclude<FeatureKey, null> | null) => void } = {}) {
+  const { celebration, dismissCelebration, removeLog } = useAppStore();
+  // One timer per message (its id): an achievement joining it, or any re-render of the app,
   // does not start it over (round 13, U4).
   const id = celebration?.id;
-  const kind = celebration?.kind;
   useEffect(() => {
     if (id === undefined) return;
-    const t = window.setTimeout(dismissCelebration, kind === 'saved' ? 4000 : 5000);
+    const t = window.setTimeout(dismissCelebration, 4000);
     return () => window.clearTimeout(t);
-  }, [id, kind, dismissCelebration]);
+  }, [id, dismissCelebration]);
   if (!celebration) return null;
-  const strong = celebration.kind !== 'saved';
-  // One follow-up for a celebration (design v2.1): the next habit still open today. Opening it never records.
-  const open = strong && onNext ? derived.habitsToday.find((h) => !h.done) : undefined;
-  const plan = open ? recordPlan(open.sel.id) : null;
-  const lines = celebration.lines?.filter(Boolean) ?? [];
+  // Owner's request (03.12.2026): no more pop-up card after an entry. What remains is one quiet line –
+  // what was recorded, with "ביטול" for a mistaken tap. A completed habit or goal is celebrated by
+  // GoalBurst (confetti and "שכוייח!"), so the line only names the entry.
+  const recorded = celebration.detail?.split(' · ')[0];
+  const line = (celebration.kind === 'habit' || celebration.kind === 'goal') && recorded?.startsWith('נרשם') ? recorded : celebration.title;
   return (
     <div className="fixed inset-x-0 bottom-[calc(96px+var(--sab))] z-40 flex justify-center px-4 pointer-events-none">
       <div
         key={celebration.id}
         role="status"
         dir="rtl"
-        className={`pointer-events-auto max-w-[420px] w-full rounded-[18px] pr-3 pl-1.5 py-2 flex flex-row items-center gap-3 ds-shadow-strong animate-[toast_.2s_ease-out] motion-reduce:animate-none ${
-          strong ? 'bg-brand text-on-brand' : 'bg-ink text-white'
-        }`}
+        className="pointer-events-auto max-w-[360px] rounded-full pr-4 pl-1 py-1 flex flex-row items-center gap-1 bg-ink/90 text-white ds-shadow animate-[toast_.2s_ease-out] motion-reduce:animate-none"
+        data-testid="entry-line"
       >
-        <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 bg-lime" aria-hidden="true">
-          <AppIcon name={celebration.kind === 'award' ? 'trophy' : 'check'} size={18} color="#16213A" strokeWidth={2.8} />
-        </span>
-        <span className="flex-1 min-w-0 flex flex-col">
-          <span className="text-[14px] font-extrabold leading-snug line-clamp-2">{celebration.title}</span>
-          {celebration.detail ? <span className="text-[12px] text-on-brand-muted">{celebration.detail}</span> : null}
-          {lines.length ? (
-            <ul className="mt-1 flex flex-col gap-0.5" data-testid="celebration-lines">
-              {lines.map((l) => (
-                <li key={l} className="text-[13px] font-bold flex flex-row items-center gap-1.5">
-                  <AppIcon name="check" size={13} color={strong ? '#C9F04D' : '#FFFFFF'} strokeWidth={3} />
-                  {l}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {open ? (
-            <button
-              type="button"
-              onClick={() => {
-                dismissCelebration();
-                onNext!(plan?.kind === 'open' ? plan.feature : null);
-              }}
-              className="self-start mt-1 min-h-[36px] px-3 rounded-full bg-white/15 text-[13px] font-extrabold"
-              data-testid="celebration-next"
-            >
-              הבא: {open.title}
-            </button>
-          ) : null}
-        </span>
+        <AppIcon name={celebration.kind === 'award' || celebration.kind === 'challenge' ? 'trophy' : 'check'} size={15} color="#C9F04D" strokeWidth={3} />
+        <span className="min-w-0 px-1 text-[14px] font-bold truncate">{line}</span>
         {celebration.logIds && celebration.logIds.length > 0 ? (
           <button
             type="button"
             onClick={() => {
-              // Exactly the entries this toast is about – never another one (round 1.1, R1).
+              // Exactly the entries this line is about – never another one (round 1.1, R1).
               for (const id of celebration.logIds!) removeLog(id);
               dismissCelebration();
             }}
             aria-label={`ביטול הרישום: ${celebration.logTitle ?? ''}`}
-            className="min-h-[44px] px-3 rounded-[12px] text-[14px] font-extrabold text-lime active:bg-white/10"
+            className="min-h-[40px] px-3 rounded-full text-[14px] font-extrabold text-lime active:bg-white/10"
           >
             ביטול
           </button>
         ) : null}
-        <button type="button" onClick={dismissCelebration} aria-label="סגירה" className="w-11 h-11 flex items-center justify-center rounded-full active:bg-white/10">
-          <AppIcon name="close" size={16} color="#FFFFFF" />
+        <button type="button" onClick={dismissCelebration} aria-label="סגירה" className="w-10 h-10 flex items-center justify-center rounded-full active:bg-white/10">
+          <AppIcon name="close" size={14} color="#FFFFFF" />
         </button>
       </div>
     </div>

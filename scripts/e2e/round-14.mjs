@@ -132,7 +132,8 @@ try {
     await p.click('[data-testid="roller-record"]'); // design v2.1: the roller records the habit in focus
     await p.waitForTimeout(900);
     const toast = await p.locator('[role=status]').filter({ has: p.locator('button[aria-label="סגירה"]') }).innerText().catch(() => '');
-    check(/נרשם: לימוד תורה/.test(toast) && /היעד היומי הושלם|הרגל הושלם/.test(toast), 'N: the first entry completes the habit, says so, and names what was recorded', toast.replace(/\s+/g, ' '));
+    const burst = await p.locator('[data-testid="goal-burst-title"]').innerText().catch(() => '');
+    check(/נרשם: לימוד תורה/.test(toast) && /היעד היומי הושלם|הרגל הושלם/.test(burst), 'N: the first entry completes the habit, says so, and names what was recorded', toast.replace(/\s+/g, ' '));
     await p.locator('[role=status] button[aria-label^="ביטול"]').click();
     await p.waitForTimeout(600);
     check((await stored(p)).logs.length === 0, 'N: "ביטול" removes it');

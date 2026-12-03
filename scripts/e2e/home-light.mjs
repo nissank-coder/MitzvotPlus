@@ -50,6 +50,19 @@ async function open(state) {
   const p = await ctx.newPage();
   p.setDefaultTimeout(8000);
   await p.addInitScript({ path: 'scripts/e2e/fakedate.js' });
+  // Count the sounds the page plays (no speaker in CI).
+  await p.addInitScript(() => {
+    window.__played = [];
+    const A = window.Audio;
+    window.Audio = function (src) {
+      const a = new A(src);
+      a.play = () => {
+        window.__played.push(String(src));
+        return Promise.resolve();
+      };
+      return a;
+    };
+  });
   await p.goto(URL);
   await p.evaluate(([n, s]) => {
     localStorage.clear();
@@ -83,6 +96,58 @@ try {
     check((await p.locator('text=רישום בדיעבד, בלי לחץ').count()) === 0 && (await p.locator('text=עוד לא נרשם היום').count()) === 0, 'no filler lines under the titles');
     await p.screenshot({ path: `${SHOTS}/01-home.png` });
     await p.screenshot({ path: `${SHOTS}/02-home-full.png`, fullPage: true });
+    await ctx.close();
+  }
+
+  // 1b. The progress card without the week/streak line; the roller after "כללית מושלם": an open ring.
+  {
+    const { p, ctx } = await open(base());
+    const card = (await p.locator('section[aria-label="ההתקדמות שלי"]').innerText()).replace(/\s+/g, ' ');
+    check(!/ימי יעד|רצף/.test(card), 'progress card: no "השבוע: … ימי יעד" and no streak line', card);
+    check((await p.locator('[data-testid="roller-center-label"]').innerText()).trim().length > 0, 'roller: the name of the domain in focus is written under its icon');
+    const sizes = await p.locator('[data-testid="habit-roller"] button[aria-pressed]').evaluateAll((els) => els.map((e) => [e.getAttribute('aria-pressed'), Math.round(e.getBoundingClientRect().width), e.style.opacity]));
+    const center = sizes.find((x) => x[0] === 'true')?.[1] ?? 0;
+    const others = sizes.filter((x) => x[0] === 'false' && x[2] !== '0').map((x) => x[1]);
+    check(center >= 150 && others.every((w) => w < center * 0.55), 'roller: the one in focus is large, the others smaller', JSON.stringify(sizes));
+    const dash = await p.locator('[data-testid="roller-center"] svg circle').first().getAttribute('stroke-dasharray');
+    const [a, c] = (dash ?? '0 0').split(' ').map(Number);
+    check(a > 0 && a / c > 0.8 && a / c < 0.86, 'roller: the ring is open at the bottom (300° of 360°)', String(dash));
+    await ctx.close();
+  }
+
+  // 1c. A domain's goal reached: confetti, "שכוייח!", the sound; the done mark is green; undo still works.
+  {
+    const s = reducer(createFreshState(NOW - 6 * DAY), {
+      type: 'completeOnboarding',
+      payload: { userName: 'בודק', dailyGoal: 5, profile: { gender: 'male', cityId: 'jerusalem' }, dateKey: '2026-11-27', habits: [{ id: 'gratitude', perWeek: 7 }, { id: 'chesed', perWeek: 7 }] },
+    });
+    const { p, ctx } = await open(s);
+    await p.locator('[data-testid="habit-roller"] button[aria-label^="הכרת הטוב"]').click();
+    await p.waitForTimeout(500);
+    await p.click('[data-testid="roller-record"]');
+    await p.locator('[data-testid="goal-burst"]').waitFor({ timeout: 4000 });
+    check((await p.locator('[data-testid="goal-burst-word"]').innerText()).includes('שכוייח'), 'goal reached: "שכוייח!" appears');
+    check((await p.locator('[data-testid="goal-burst"] span.absolute.top-0').count()) > 20, 'goal reached: confetti');
+    const played = await p.evaluate(() => window.__played);
+    check(played.length === 1 && /cheer/.test(played[0]), 'goal reached: the "שכוייח" recording plays once', JSON.stringify(played));
+    const badge = await p.locator('[data-testid="roller-center"] [data-testid="roller-done"]').evaluate((el) => getComputedStyle(el).backgroundColor);
+    check(/rgb\((3[0-9]|2[0-9]), 1[3-7][0-9], 1[0-1][0-9]\)/.test(badge) || badge.includes('31, 157, 107'), 'goal reached: the done mark is green', badge);
+    // 03.12.2026 (owner): no pop-up card after an entry – one quiet line that names it, with "ביטול".
+    const line = await p.locator('[data-testid="entry-line"]');
+    const lineText = (await line.innerText()).replace(/\s+/g, ' ');
+    const lineBox = await line.boundingBox();
+    check(/נרשם: הכרת הטוב/.test(lineText) && !/נקוד|הרגלים היום|הבא:/.test(lineText) && lineBox.height <= 52, 'an entry shows one short line (no card, points or "הבא")', `${lineText} h=${lineBox.height}`);
+    await p.screenshot({ path: `${SHOTS}/05-goal-burst.png` });
+    await p.locator('[role=status] button[aria-label^="ביטול"]').first().click();
+    await p.waitForTimeout(500);
+    check((await stored(p)).logs.length === 0, 'goal reached: "ביטול" under the celebration still works');
+    await p.waitForTimeout(2600);
+    check((await p.locator('[data-testid="goal-burst"]').count()) === 0, 'goal reached: the celebration goes away by itself');
+    // A plain entry (no goal reached) has no celebration; sound off → silence.
+    await p.evaluate(() => localStorage.setItem('mitzvot_cheer_sound', 'off'));
+    await p.click('[data-testid="roller-record"]');
+    await p.locator('[data-testid="goal-burst"]').waitFor({ timeout: 4000 });
+    check((await p.evaluate(() => window.__played.length)) === 1, 'sound setting off: the celebration is silent');
     await ctx.close();
   }
 

@@ -3,7 +3,7 @@ import { accountApi } from '../backend/account';
 import { supabaseClient } from '../backend/supabase';
 import { CheerItem, cheerWord, learningTitle, togetherApi } from '../backend/together';
 import { useAppStore } from '../store/AppStore';
-import cheerSound from '../assets/sounds/cheer.mp3';
+import { CHEER_SOUND, cheerSoundOn, setCheerSound } from '../lib/cheerSound';
 import { AppIcon } from './AppIcon';
 import { Button } from './ds';
 
@@ -20,22 +20,8 @@ import { Button } from './ds';
  */
 const POLL_MS = 45_000;
 /** A recording per word: the voice says what the screen says. */
-const SOUND_FOR: Record<string, string | undefined> = { שכוייח: import.meta.env.VITE_CHEER_SOUND || cheerSound };
-const SOUND_KEY = 'mitzvot_cheer_sound';
-export const cheerSoundOn = () => {
-  try {
-    return globalThis.localStorage?.getItem(SOUND_KEY) !== 'off';
-  } catch {
-    return true;
-  }
-};
-export const setCheerSound = (on: boolean) => {
-  try {
-    globalThis.localStorage?.setItem(SOUND_KEY, on ? 'on' : 'off');
-  } catch {
-    /* not kept */
-  }
-};
+const SOUND_FOR: Record<string, string | undefined> = { שכוייח: CHEER_SOUND };
+export { cheerSoundOn, setCheerSound };
 /** Fired by screens after an action that may bring new cheers (e.g. a refresh in "לומדים יחד"). */
 export const requestCheersCheck = () => window.dispatchEvent(new Event('mitzvot:cheers-check'));
 

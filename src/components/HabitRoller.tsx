@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { habitIllustration, ILL, PRAYER_ILLUSTRATION } from '../lib/illustrations';
+import { habitIllustration, PRAYER_ILLUSTRATION } from '../lib/illustrations';
+import { ROLLER, rollerIcon } from '../lib/rollerIcons';
 import type { ActionKey } from '../types';
 import { AppIcon } from './AppIcon';
 import { ds } from '../theme';
@@ -49,9 +50,14 @@ type Props = {
   speechText: string | null;
 };
 
-const SIZE = [140, 66, 54, 44];
-const DIST = [0, 112, 178, 230];
-const TOP = [4, 42, 48, 54];
+// Sizes by distance from the middle (owner's request, 03.12.2026, after the "כללית מושלם" roller):
+// the one in focus is large; each step away is smaller.
+const SIZE = [156, 76, 56, 42];
+const DIST = [0, 120, 186, 236];
+const CENTER_Y = 84;
+const TOP = SIZE.map((s) => CENTER_Y - s / 2);
+/** The open ring: 300° of the circle, the gap at the bottom. */
+const ARC_DEG = 300;
 const PRAYERS: Array<{ key: ActionKey; name: string }> = [
   { key: 'shacharit', name: 'שחרית' },
   { key: 'mincha', name: 'מנחה' },
@@ -59,10 +65,25 @@ const PRAYERS: Array<{ key: ActionKey; name: string }> = [
 ];
 
 export function rollerPicture(h: RollerHabit): string {
-  if (h.kind === 'brachot') return ILL.brachot100;
-  if (h.kind === 'lashon') return ILL.lashon;
-  if (h.kind === 'chanukah') return ILL.hanukkiah;
-  return habitIllustration(h.id);
+  if (h.kind === 'brachot') return ROLLER.brachot;
+  if (h.kind === 'lashon') return ROLLER.lashon;
+  if (h.kind === 'chanukah') return ROLLER.hanukkiah;
+  return rollerIcon(h.id) ?? habitIllustration(h.id);
+}
+
+/** The open ring of progress: a grey track of 300° and the green part done, from the gap's left end. */
+function OpenRing({ frac, stroke, color }: { frac: number; stroke: number; color: string }) {
+  const r = 50 - stroke / 2 - 1;
+  const C = 2 * Math.PI * r;
+  const arc = (C * ARC_DEG) / 360;
+  // Start at the left end of the gap (gap centred at the bottom), drawing clockwise.
+  const rotate = 90 + (360 - ARC_DEG) / 2;
+  return (
+    <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full" aria-hidden="true" style={{ transform: `rotate(${rotate}deg)` }}>
+      <circle cx="50" cy="50" r={r} fill="none" stroke={ds.track} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${arc.toFixed(1)} ${C.toFixed(1)}`} />
+      {frac > 0 ? <circle cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${(frac * arc).toFixed(1)} ${C.toFixed(1)}`} /> : null}
+    </svg>
+  );
 }
 
 export function HabitRoller(props: Props) {
@@ -103,7 +124,7 @@ export function HabitRoller(props: Props) {
   return (
     <section aria-label="התחומים שלי היום" className="flex flex-col gap-1" data-testid="habit-roller">
       <div
-        className="relative h-[176px] -mx-4 overflow-hidden touch-pan-y select-none"
+        className="relative h-[186px] -mx-4 overflow-hidden touch-pan-y select-none"
         onPointerDown={(e) => (drag.current = { x: e.clientX, moved: false })}
         onPointerMove={(e) => {
           if (drag.current && Math.abs(e.clientX - drag.current.x) > 8) drag.current.moved = true;
@@ -119,54 +140,57 @@ export function HabitRoller(props: Props) {
       >
         {items.map(({ h, i, d, a, hidden, offset, size }) => {
           const frac = h.needed > 0 ? Math.min(1, h.value / h.needed) : 0;
-          const C = 2 * Math.PI * 44;
           const ring = h.private ? '#5B9BE6' : ds.limeDeep;
+          const center = d === 0;
           const move = reduced ? undefined : 'left 380ms cubic-bezier(.2,.8,.2,1), top 380ms cubic-bezier(.2,.8,.2,1), width 380ms cubic-bezier(.2,.8,.2,1), height 380ms cubic-bezier(.2,.8,.2,1), opacity 200ms';
+          const check = center ? 34 : Math.max(18, Math.round(size * 0.32));
           return (
-            <React.Fragment key={h.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  if (drag.current?.moved) return;
-                  pick(i);
-                }}
-                aria-pressed={d === 0}
-                aria-label={h.private ? `${h.title}: מונה פרטי` : `${h.title}: ${Math.min(h.value, h.needed)} מתוך ${h.needed}${h.done ? ', הושלם' : ''}`}
-                tabIndex={hidden ? -1 : 0}
-                className="absolute rounded-full bg-surface p-0"
-                style={{
-                  width: size,
-                  height: size,
-                  left: `calc(50% + ${offset}px - ${size / 2}px)`,
-                  top: TOP[a],
-                  opacity: hidden ? 0 : 1,
-                  pointerEvents: hidden ? 'none' : undefined,
-                  boxShadow: d === 0 ? '0 10px 26px rgba(22,33,58,0.14)' : '0 4px 12px rgba(22,33,58,0.10)',
-                  transition: move,
-                }}
-                data-testid={d === 0 ? 'roller-center' : 'roller-item'}
-              >
-                <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full -rotate-90" aria-hidden="true">
-                  <circle cx="50" cy="50" r="44" fill="none" stroke={ds.track} strokeWidth={d === 0 ? 6 : 8} />
-                  {frac > 0 ? <circle cx="50" cy="50" r="44" fill="none" stroke={ring} strokeWidth={d === 0 ? 6 : 8} strokeLinecap="round" strokeDasharray={`${(frac * C).toFixed(1)} ${C.toFixed(1)}`} /> : null}
-                </svg>
-                <img src={rollerPicture(h)} alt="" className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width: size * (d === 0 ? 0.5 : 0.58), height: size * (d === 0 ? 0.5 : 0.58) }} />
-                {h.done && !h.private ? (
-                  <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 rounded-full bg-gold border-2 border-surface flex items-center justify-center" style={{ width: d === 0 ? 34 : 22, height: d === 0 ? 34 : 22 }}>
-                    <AppIcon name="check" size={d === 0 ? 18 : 12} color={ds.ink} strokeWidth={3} />
-                  </span>
-                ) : null}
-              </button>
-              {a >= 1 && a <= 2 && !hidden ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute text-[12px] font-bold text-ink-muted text-center truncate"
-                  style={{ width: 76, left: `calc(50% + ${offset}px - 38px)`, top: TOP[a]! + size + 6, transition: move }}
-                >
+            <button
+              key={h.id}
+              type="button"
+              onClick={() => {
+                if (drag.current?.moved) return;
+                pick(i);
+              }}
+              aria-pressed={center}
+              aria-label={h.private ? `${h.title}: מונה פרטי` : `${h.title}: ${Math.min(h.value, h.needed)} מתוך ${h.needed}${h.done ? ', הושלם' : ''}`}
+              tabIndex={hidden ? -1 : 0}
+              className="absolute rounded-full bg-surface p-0"
+              style={{
+                width: size,
+                height: size,
+                left: `calc(50% + ${offset}px - ${size / 2}px)`,
+                top: TOP[a],
+                opacity: hidden ? 0 : 1,
+                pointerEvents: hidden ? 'none' : undefined,
+                boxShadow: center ? '0 12px 30px rgba(22,33,58,0.14)' : '0 4px 12px rgba(22,33,58,0.10)',
+                transition: move,
+              }}
+              data-testid={center ? 'roller-center' : 'roller-item'}
+            >
+              <OpenRing frac={frac} stroke={center ? 7 : a === 1 ? 8 : 9} color={ring} />
+              <img
+                src={rollerPicture(h)}
+                alt=""
+                className="absolute left-1/2 -translate-x-1/2 object-contain"
+                style={{ width: size * (center ? 0.48 : 0.58), height: size * (center ? 0.48 : 0.58), top: center ? size * 0.14 : size * 0.21 }}
+              />
+              {center ? (
+                <span aria-hidden="true" className="absolute inset-x-3 text-center text-[15px] font-extrabold text-ink truncate" style={{ top: size * 0.64 }} data-testid="roller-center-label">
                   {h.short ?? h.title}
                 </span>
               ) : null}
-            </React.Fragment>
+              {h.done && !h.private ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute rounded-full bg-lime-deep border-2 border-surface flex items-center justify-center"
+                  style={center ? { width: check, height: check, left: size / 2 - check / 2, bottom: -check / 2 + 4 } : { width: check, height: check, top: -2, right: -2 }}
+                  data-testid="roller-done"
+                >
+                  <AppIcon name="check" size={Math.round(check * 0.56)} color={ds.white} strokeWidth={3} />
+                </span>
+              ) : null}
+            </button>
           );
         })}
       </div>
@@ -315,7 +339,7 @@ export function AllDomainsSheet({ habits, onPick, onClose, onEditHabits }: { hab
               className={`flex flex-col items-center gap-1.5 rounded-[20px] p-3 border-2 ${h.done && !h.private ? 'border-lime-deep bg-lime-soft' : 'border-line bg-surface'}`}
               aria-label={h.private ? `${h.title}: מונה פרטי` : `${h.title}: ${Math.min(h.value, h.needed)} מתוך ${h.needed}`}
             >
-              <img src={rollerPicture(h)} alt="" className="w-12 h-12" />
+              <img src={rollerPicture(h)} alt="" className="w-12 h-12 object-contain" />
               <span className="text-[14px] font-bold text-ink text-center leading-tight">{h.short ?? h.title}</span>
               <span className="text-[12px] text-ink-muted">{h.private ? 'פרטי' : h.done ? 'הושלם' : `${Math.min(h.value, h.needed)}/${h.needed}`}</span>
             </button>
